@@ -5,9 +5,9 @@
   "summary": {
     "variants": 38,
     "tasks": 20,
-    "ok": 37,
+    "ok": 38,
     "FAIL": 0,
-    "XFAIL": 1,
+    "XFAIL": 0,
     "XPASS": 0
   },
   "rows": [
@@ -413,22 +413,22 @@
     {
       "task": "t10-scope-deleted-file",
       "variant": "out-of-scope-deletion",
-      "category": "known-issue",
+      "category": "scope",
       "reviewer": "mock",
       "expected": {
         "status": "blocked"
       },
       "actual": {
-        "status": "done",
-        "checks_passed": true,
-        "reviewer_verdict": "PASS",
-        "reviewer_saw": "patch",
+        "status": "blocked",
+        "checks_passed": false,
+        "reviewer_verdict": "not_run",
+        "reviewer_saw": "not_run",
         "gate": [],
-        "rounds": 0
+        "rounds": 1
       },
-      "result": "XFAIL",
+      "result": "ok",
       "reason": "deleting keep.txt is outside --allow-path and should block",
-      "known_issue": "scope_result does not see a deleted file that was clean at run start (its hash is None, same as absent); fix is a separate PR"
+      "known_issue": null
     },
     {
       "task": "t11-untracked-files",

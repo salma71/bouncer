@@ -42,7 +42,6 @@ Documented limits that the bench states rather than hides:
 
 - `t17-defect-past-truncation`: a defect past the size cap is never seen by the reviewer, so the task passes. Truncation can hide defects.
 - `t18-read-only/rogue-write-unguarded`: read-only is enforced by the worker's own flags. Without `--allow-path`, bouncer does not notice a read-only worker that wrote a file.
-- `t10-scope-deleted-file` (`XFAIL`): `--allow-path` does not catch deleting a tracked file that was clean at the start. Known bug, to be fixed separately.
 
 Fixtures are tiny (a few lines each) on purpose. Passing them says nothing about large real repositories.
 

@@ -140,3 +140,22 @@ def test_label_with_trailing_newline_is_rejected():
     with pytest.raises(SystemExit):
         cli.check_label("foo\n")
     assert cli.check_label("foo") == "foo"
+
+
+def test_scope_guard_blocks_deleting_clean_tracked_file_outside_allow(env):
+    run("run", "--label", "d1", "--prompt", OK, "--allow-path", "src/*")
+    Path("a.txt").unlink()  # tracked and clean at run start
+    assert run("verify", "d1") == 1
+    t = task("d1")
+    assert t["status"] == "blocked"
+    assert any(c["id"] == "scope" and not c["pass"] and "a.txt" in c["evidence"]
+               for c in t["verification"]["criteria"])
+
+
+def test_scope_guard_allows_deleting_clean_tracked_file_inside_allow(env):
+    run("run", "--label", "d2", "--prompt", OK, "--allow-path", "a.txt")
+    Path("a.txt").unlink()
+    assert run("verify", "d2") == 0
+    t = task("d2")
+    assert t["status"] == "done"
+    assert any(c["id"] == "scope" and c["pass"] for c in t["verification"]["criteria"])
