@@ -5,8 +5,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 ### Added
 - [2026-12-14] - [Feat] - Added the architecture animation (`docs/assets/hero.gif`) to the landing page's "How it works" section.
-
-### Added
 - [2026-12-14] - [Feat] - Added a single-file landing page `index.html` for GitHub Pages at https://salma71.github.io/bouncer/ (no build step, no external requests, no tracking), with the seeded-defect proof clearly labelled, install steps, and the honest limits.
 
 ### Changed
