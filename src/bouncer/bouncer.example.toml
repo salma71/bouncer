@@ -54,5 +54,10 @@ worker = "mock-a"
 [review]
 reviewer = "mock-b"
 # require_independent = true   # refuse to run if only one worker exists (no self-review)
+
+# Optional: the task label `bouncer hook install` checks in the git pre-push hook (else $BOUNCER_APPROVAL_LABEL).
+# The hook is a local guardrail; `git push --no-verify` bypasses it.
+# [gate]
+# label = "my-task"
 max_rounds = 3   # failed reviews before a human must step in (default 3)
 # max_patch_chars = 20000   # patch size shown to the reviewer for --write tasks (cut with a marker)

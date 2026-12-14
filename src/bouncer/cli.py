@@ -788,21 +788,114 @@ def cmd_cost(a) -> int:
     return 0
 
 
+def tree_hash(cwd: str) -> str | None:
+    """A hash of the working tree's uncommitted state: every changed or untracked (not git-ignored) file
+    and its content, excluding .bouncer/. A clean tree always hashes the same. None if git can't say."""
+    dirty = git_dirty(cwd)
+    if dirty is None:
+        return None
+    return hashlib.sha256(json.dumps(sorted(dirty.items())).encode()).hexdigest()
+
+
 def cmd_approve(a) -> int:
     if a.action not in GATED_ACTIONS:
         sys.exit(f"bouncer: action must be one of {GATED_ACTIONS}")
     t = load_task(a.label)
-    t["approvals"].append({"action": a.action, "at": time.time(), "note": a.note or ""})
+    if t["status"] != "done":
+        sys.exit(f"bouncer: '{a.label}' is {t['status']}, not done. Only a done task can be approved. "
+                 f"Run `bouncer verify {a.label}` first.")
+    head, tree = git_head(t["cwd"]), tree_hash(t["cwd"])
+    if head is None or tree is None:
+        sys.exit(f"bouncer: cannot bind the approval: {t['cwd']} is not a git repo with at least one commit")
+    t["approvals"].append({"action": a.action, "at": time.time(), "note": a.note or "",
+                           "head": head, "tree": tree})
     save_task(t)
-    print(f"recorded human approval: {a.action} for {a.label}")
+    print(f"recorded human approval: {a.action} for {a.label} at commit {head[:12]} "
+          "(it stops counting if HEAD or the working tree changes)")
     return 0
 
 
+def approval_problem(t: dict, action: str) -> str | None:
+    """Why `action` is not approved for this task right now, or None if it is."""
+    mine = [x for x in t.get("approvals", []) if x.get("action") == action]
+    if not mine:
+        return f"NOT approved: {action}. Ask the human, then `bouncer approve`."
+    ap = mine[-1]  # the latest approval is the one that counts
+    again = f"Re-approve with `bouncer approve {t['label']} {action}` after a human has looked at it."
+    if "head" not in ap or "tree" not in ap:
+        return f"NOT approved: {action}. This approval was recorded before approvals were bound to a commit. {again}"
+    if t["status"] != "done":
+        return f"NOT approved: {action}. The task is now {t['status']}, not done. Verify it, then re-approve."
+    head, tree = git_head(t["cwd"]), tree_hash(t["cwd"])
+    if head is None or tree is None:
+        return f"NOT approved: {action}. Cannot read git state in {t['cwd']}."
+    if head != ap["head"]:
+        return (f"NOT approved: {action}. HEAD moved since approval ({ap['head'][:12]} -> {head[:12]}). {again}")
+    if tree != ap["tree"]:
+        return f"NOT approved: {action}. The working tree changed since approval. {again}"
+    return None
+
+
 def cmd_check_approval(a) -> int:
-    t = load_task(a.label)
-    ok = any(x["action"] == a.action for x in t.get("approvals", []))
-    print("approved" if ok else f"NOT approved: {a.action}. Ask the human, then `bouncer approve`.")
-    return 0 if ok else 1
+    problem = approval_problem(load_task(a.label), a.action)
+    print(problem or "approved")
+    return 1 if problem else 0
+
+
+HOOK_MARK = "# bouncer-managed pre-push hook"
+
+
+def hook_text(label: str) -> str:
+    return f"""#!/bin/sh
+{HOOK_MARK} (installed by `bouncer hook install`; safe to delete)
+# A local guardrail: `git push --no-verify` skips it, so it is not a security boundary.
+label="${{BOUNCER_APPROVAL_LABEL:-{label}}}"
+if [ -z "$label" ]; then
+  echo "bouncer: pre-push blocked: no task label. Set BOUNCER_APPROVAL_LABEL=<label>." >&2
+  exit 1
+fi
+if ! command -v bouncer >/dev/null 2>&1; then
+  echo "bouncer: pre-push blocked: the bouncer command is not on PATH." >&2
+  exit 1
+fi
+exec bouncer check-approval "$label" push
+"""
+
+
+def cmd_hook_install(a) -> int:
+    label = a.label or ""
+    if not label:
+        try:
+            label = load_config(a.config).get("gate", {}).get("label", "") or ""
+        except SystemExit:
+            label = ""  # no config: the label must come from the environment at push time
+    if label:
+        check_label(label)
+    try:
+        r = subprocess.run(["git", "rev-parse", "--git-path", "hooks"], cwd=a.cwd, capture_output=True, text=True)
+    except FileNotFoundError:
+        sys.exit("bouncer: git not found")
+    if r.returncode:
+        sys.exit("bouncer: hook install needs a git repo")
+    hook = Path(a.cwd) / r.stdout.strip() / "pre-push"
+    text = hook_text(label)
+    if hook.exists():
+        old = hook.read_text(errors="replace")
+        if old == text:
+            print(f"already installed: {hook}")
+            return 0
+        if HOOK_MARK not in old and not a.force:
+            sys.exit(f"bouncer: {hook} already exists and is not a bouncer hook. Use --force to replace it "
+                     "(the old one is kept as pre-push.bouncer-backup)")
+        if HOOK_MARK not in old:
+            hook.with_name("pre-push.bouncer-backup").write_text(old)
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    hook.write_text(text)
+    hook.chmod(0o755)
+    src = f"label '{label}' (override with BOUNCER_APPROVAL_LABEL)" if label else "label from BOUNCER_APPROVAL_LABEL (none set at install)"
+    print(f"installed {hook}: git push runs `bouncer check-approval <label> push`, {src}.\n"
+          "This is a local guardrail: `git push --no-verify` bypasses it.")
+    return 0
 
 
 SKILL_MAX_CHARS = 20_000
@@ -1001,15 +1094,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--open", action="store_true")
     s.set_defaults(fn=cmd_status)
     sp.add_parser("cost").set_defaults(fn=cmd_cost)
-    ap = sp.add_parser("approve", help="record a human OK for push, merge or deploy")
+    ap = sp.add_parser("approve", help="record a human OK for push, merge or deploy; the task must be done, and the OK is bound to the current HEAD and working tree")
     ap.add_argument("label"); ap.add_argument("action"); ap.add_argument("--note")
     ap.set_defaults(fn=cmd_approve)
-    ca = sp.add_parser("check-approval", help="exit 0 only if a human approved this action")
+    ca = sp.add_parser("check-approval", help="exit 0 only if a human approved this action and HEAD and the working tree are unchanged since")
     ca.add_argument("label"); ca.add_argument("action")
     ca.set_defaults(fn=cmd_check_approval)
     ro = sp.add_parser("reopen", help="a human gives a needs-human task more review rounds")
     ro.add_argument("label"); ro.add_argument("--note")
     ro.set_defaults(fn=cmd_reopen)
+
+    hk = sp.add_parser("hook", help="manage the optional git pre-push hook that runs check-approval")
+    hsp = hk.add_subparsers(dest="hook_cmd", required=True)
+    hi = hsp.add_parser("install", help="write .git/hooks/pre-push (a local guardrail; git push --no-verify bypasses it)")
+    hi.add_argument("--label", help="task label to check (else [gate] label in bouncer.toml, else $BOUNCER_APPROVAL_LABEL at push time)")
+    hi.add_argument("--force", action="store_true", help="replace an existing hook that bouncer did not write")
+    hi.add_argument("--cwd", default=".")
+    hi.set_defaults(fn=cmd_hook_install)
 
     sk = sp.add_parser("skills", help="list the skills an agent can attach to a worker")
     sk.add_argument("--json", action="store_true")

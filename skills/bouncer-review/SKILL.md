@@ -31,4 +31,4 @@ bouncer status review-<slug>
 
 ## Do not
 - Review your own change with the worker that wrote it.
-- Post comments, approve or merge. Those need the user's explicit OK.
+- Post comments, approve or merge. Those need the user's explicit OK. Do not run `bouncer approve` for a review task.

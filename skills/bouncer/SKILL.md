@@ -54,7 +54,7 @@ bouncer verify <slug> --evidence ev.txt     # for judgment criteria: lines like 
 `blocked` means fix it and verify again; bouncer allows 3 failed rounds. `needs-human` means stop and ask the user, who decides and runs `bouncer reopen <label>`. Never report a task as done unless `bouncer status <slug>` says `done`.
 
 ## Approval
-Never push, merge or deploy until the user approves in chat. Then run `bouncer approve <slug> push` and `bouncer check-approval <slug> push` before the action.
+Never push, merge or deploy until the user approves in chat. Commit, then `bouncer approve <slug> push` (needs `done`; binds to commit and tree) and `bouncer check-approval <slug> push` before acting. Re-approve after any change. Never `--no-verify`.
 
 ## Report
 Outcome first, then evidence per criterion, then gaps. Under 120 words. Run `bouncer cost` if the user asks about spend.

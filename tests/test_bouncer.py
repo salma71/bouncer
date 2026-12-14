@@ -110,11 +110,9 @@ def test_failing_cmd_blocks(env):
     assert run("verify", "v5", "--no-review") == 1
 
 
-def test_push_needs_human_approval(env):
+def test_approve_rejects_unknown_action(env):
     run("run", "--label", "g1", "--prompt", "x")
     assert run("check-approval", "g1", "push") == 1
-    run("approve", "g1", "push", "--note", "ok from me")
-    assert run("check-approval", "g1", "push") == 0
     with pytest.raises(SystemExit):
         run("approve", "g1", "rm-rf")
 

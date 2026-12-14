@@ -1,6 +1,6 @@
 ![You say what you want. Your agent picks a worker and its effort, commands check the result, a different agent reviews it. Blocked work is fixed and checked again, up to 3 rounds, then a human decides. Approval and task status are tracked separately.](docs/assets/hero.gif)
 
-This illustration shows an approval workflow. Bouncer records approval separately from task status; it does not intercept Git commands.
+This illustration shows an approval workflow (recorded before the enforced gate; see [Enforcing the gate](#enforcing-the-gate)). Approval is tracked separately from task status. Bouncer does not intercept Git by itself; the optional pre-push hook can block a push, and `git push --no-verify` bypasses it.
 
 <div align="center">
 
@@ -71,7 +71,7 @@ VERDICT: FAIL
 ```
 
 **Bouncer marks the task `blocked` in `.bouncer/tasks/proof-casing.json`.**
-The task status cannot advance to `done`. Note that `blocked` updates task state in Bouncer's local records; it does not directly intercept or block Git commands on its own. In automated pipelines or pre-push gates, your scripts or CI check task status (e.g. confirming `bouncer status` shows `done` or querying `.bouncer/tasks/<label>.json`) separately from approval (`bouncer check-approval <label> push`), which tracks recorded human sign-off rather than task status.
+The task status cannot advance to `done`, and `bouncer approve` refuses a task that is not `done`, so a blocked task cannot be approved. Note that `blocked` updates task state in Bouncer's local records; it does not block Git commands on its own. The optional [pre-push hook](#enforcing-the-gate) makes `git push` run `bouncer check-approval`, which fails if there is no valid approval bound to the current commit and working tree. A local hook can be skipped with `git push --no-verify`.
 
 ### The minimal fix and sign-off
 The implementation is corrected to preserve value casing:
@@ -230,7 +230,7 @@ fix-login: done
 | Your priciest model renames variables | Easy work goes to a cheap worker. Hard work goes to a strong one |
 | "Done!" means the agent said so | **Done** means every `DONE WHEN:` check passed *and* the reviewer replied `VERDICT: PASS`. The reviewer is a different worker when you configure one (`--no-review` skips it, and then the task stays `awaiting-verification`, never `done`) |
 | The expensive model weighs in on every task | An optional Opus consultation runs once on evidence of a reasoning stall. The primary still does the work |
-| An agent pushes to `main` on a hunch | Pre-push approval tracking: scripts check for recorded human OK |
+| An agent pushes to `main` on a hunch | A recorded human OK bound to the commit and working tree, checked by `bouncer check-approval` and an optional pre-push hook (`--no-verify` bypasses it) |
 | Agents can edit anything | **Read-only by default.** Edits need `--write` and a git repo |
 | You learn the cost at the end of the month | `bouncer cost` shows runs, time and estimated spend per worker |
 
@@ -247,7 +247,7 @@ You are the **manager**. You talk to one person: your agent, the **senior engine
 | **The engineers who report to them** | The workers, named by model: Claude Sonnet 5.5, Claude Opus 5.5, GPT-6.2 Sol, a local model, whatever you list. Cheap for easy work, strong only for hard work |
 | **The reviewer** | A separate Sonnet session by default. It checks the result; it isn't the advisor |
 | **"Show me the tests before you tell me it's done"** | The `DONE WHEN:` checks. Commands run, they don't take anyone's word |
-| **Your sign-off before it goes live** | Pre-push approval tracking. Scripts check `bouncer check-approval` before pushing |
+| **Your sign-off before it goes live** | `bouncer approve` (only for a `done` task), bound to the commit and working tree. `bouncer check-approval`, or the optional pre-push hook, checks it before pushing |
 
 You skip the crap: no choosing models, no reading every diff, no chasing "done". The senior engineer runs the team. Three failed reviews and it escalates to you instead of looping forever. You can still open anything it did: every task, check and review is on disk in `.bouncer/`.
 
@@ -318,7 +318,20 @@ bouncer run --label typo --worker claude-sonnet-5-5 --effort low \
 4. **Review.** A *different* worker reads the task, the report and bouncer's check results. For `--write` tasks it also gets the actual patch: what changed since the run started, built by bouncer from git and capped at 20,000 characters (`max_patch_chars` under `[review]`), with a visible truncation marker if it is cut. Read-only tasks get no patch. A pre-existing uncommitted edit to a file the task touched again can appear in the patch. Untracked files that are not git-ignored (for example a stray `.env.local`) are included in the patch, so they are sent to the reviewer model: ignore secrets files in `.gitignore`. It must open with `VERDICT: PASS`.
 5. **Blocked? It stays open.** A failed check or review leaves the task `blocked` and in `bouncer status --open`. Fix the work (re-run it with `bouncer run --force`, or edit it yourself), then run `bouncer verify` again.
 6. **Three strikes, then a human.** After 3 failed rounds (`max_rounds` in `[review]`) the task becomes `needs-human`. bouncer stops looping. You look at it and run `bouncer reopen <label>` to give it another 3.
-7. **Gate.** `bouncer approve <label> push` records human sign-off. Bouncer records approval and task status separately; deployment scripts or CI workflows check `bouncer check-approval` before pushing or deploying.
+7. **Gate.** `bouncer approve <label> push` records human sign-off, but only for a task whose status is `done`. The approval stores the current HEAD and a hash of the working tree (`.bouncer/` excluded). `bouncer check-approval <label> push` fails if the task is no longer `done`, HEAD moved, or the tree changed since, and old unbound approvals must be re-approved. Install the optional pre-push hook with `bouncer hook install`, or call `check-approval` from your scripts or CI. See [Enforcing the gate](#enforcing-the-gate).
+
+### Enforcing the gate
+
+```bash
+bouncer approve fix-login push      # refused unless fix-login is `done`; binds HEAD + working tree
+bouncer check-approval fix-login push   # exit 0 only if still `done` and HEAD and the tree are unchanged
+bouncer hook install --label fix-login  # writes .git/hooks/pre-push; refuses to overwrite a foreign hook without --force
+```
+
+- Typical order: verify, commit, then approve, then push. Approving before you commit binds the approval to the old HEAD, so the commit invalidates it and you approve again. Every later change to HEAD or the working tree needs a fresh approval too.
+- The hook reads the label from `$BOUNCER_APPROVAL_LABEL`, or from the `--label` given at install time, or from `[gate] label` in `bouncer.toml`. With no label it blocks the push. It also blocks if `bouncer` is not on `PATH`. Re-running `hook install` is safe.
+- The "working tree" hash covers modified and untracked files that git does not ignore, excluding `.bouncer/`. Ignored files are not covered.
+- **Limits:** a local hook is a guardrail, not a security boundary. `git push --no-verify` skips it, and anyone with write access to your checkout can edit the hook or the task file. For something an author cannot skip, run `bouncer check-approval` in CI as well. Approvals made by an older bouncer have no commit binding and fail until re-approved.
 
 **Who is who?** Your agent picks the worker and the effort from the menu in `bouncer.toml`. The routes there are plain rules, not an AI, and are only the fallback. The workers and the reviewer are whatever commands you configure, for example Claude Sonnet as the cheap worker, GPT-6 Luna (run through Codex) as the reviewer. The reviewer is a different worker when you configure one; with only one worker it reviews its own change. **Where do the skills fit?** `bouncer-brief` helps your agent turn what you said into a checkable brief, `bouncer` lets Claude run the whole flow, `bouncer-review` asks a different worker to review a diff. **Where are you?** Saying what you want, approving the ship, and deciding when a task keeps failing.
 
@@ -398,7 +411,7 @@ Use Claude Desktop's **Code** tab with a local project, or Claude Code in a term
 
 ![Conceptual illustration of the Claude desktop app workflow: an agent invokes Bouncer in a terminal, worker and reviewer CLIs run, and approval is recorded separately from Git operations.](docs/assets/desktop.gif)
 
-<sub>**Note on illustration:** This is a conceptual graphic of the original setup, not a screen recording. It shows the historical native-advisor reviewer, not the current default reviewer or the optional gate. While the graphic depicts push waiting for approval, Bouncer does not intercept Git commands. Bouncer records task status (`done`, `blocked`) and human approvals (`bouncer approve`) as separate records in `.bouncer/tasks/`. Enforcing an approval check before `git push` or deployment is handled by your scripts or CI invoking `bouncer check-approval`.</sub>
+<sub>**Note on illustration:** This is a conceptual graphic of the original setup, not a screen recording. It shows the historical native-advisor reviewer, not the current default reviewer or the optional gate, and it was recorded before the enforced gate, so its `bouncer approve` step is the old behaviour. While the graphic depicts push waiting for approval, Bouncer does not intercept Git by itself. An approval check before `git push` comes from the optional pre-push hook (`git push --no-verify` bypasses it) or from your scripts or CI invoking `bouncer check-approval`.</sub>
 
 Follow the [macOS installation and Desktop guide](docs/CLAUDE_DESKTOP_MACOS.md) for the offline demo, Claude CLI authentication, skill and config paths, the Code tab walkthrough, and troubleshooting.
 
@@ -465,7 +478,7 @@ Rules: only skills **you** registered can be attached, so an agent picks from yo
 - **Not a framework or an agent.** No daemon, database or server. State is JSON files in `.bouncer/`. It is a CLI and skills.
 - **One AI means self-review.** With a single worker the review is weaker, and bouncer labels it. Checks and the human gate still apply.
 - **Not a sandbox.** Read-only relies on each worker's own flags. Read [SECURITY.md](SECURITY.md) before you point it at anything important. Treat `[cmd: ...]` checks as trusted input.
-- **Approvals are a record, not an enforced lock or production gate.** Bouncer tracks task status (`done`, `blocked`, `needs-human`) and human approvals (`bouncer approve`) as separate records in `.bouncer/tasks/<label>.json`. It does not intercept Git commands directly. Your scripts or CI check `bouncer check-approval` before pushing or deploying.
+- **The approval gate is a guardrail, not a security boundary.** `bouncer approve` needs a `done` task and binds the approval to the commit and working tree, and `bouncer check-approval` fails if either changed. The optional pre-push hook runs that check, but anyone can skip it with `git push --no-verify`, edit or delete `.git/hooks/pre-push` or `.bouncer/tasks/<label>.json`, or push from a machine without the hook. It does not cover ignored files, and `done` is not re-verified against a later commit. For a real boundary, run `bouncer check-approval` in CI or use server-side branch protection.
 - **Costs are estimates** calculated from character counts and the `cost_per_1k_chars` rate in `bouncer.toml`. They are model-routing character-based estimates, not actual billing or invoices.
 - **Early.** Tested on small tasks with real Claude Code and Codex CLI workers. `--allow-path` guards which files a task may change, but multi-file `--write` runs with real workers are untested; the tests use mock workers.
 

@@ -4,6 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 ### Added
+- [2026-12-14] - [Feat] - Enforced approval gate: `bouncer approve` is refused unless the task is `done` and stores HEAD plus a working-tree hash; `bouncer check-approval` fails if the task is no longer `done`, HEAD moved or the tree changed, and old unbound approvals must be re-approved. New `bouncer hook install` writes a git pre-push hook that runs `check-approval` (label from `--label`, `[gate] label` or `$BOUNCER_APPROVAL_LABEL`; idempotent; `--force` to replace a foreign hook). `git push --no-verify` bypasses it. README, SECURITY.md, `index.html`, skills and examples are aligned.
 - [2026-12-14] - [Feat] - The reviewer prompt for `--write` tasks now includes the actual patch since the run-start snapshot (tracked, untracked, deleted and committed changes; `.bouncer/` excluded), capped at `[review] max_patch_chars` (default 20000) with a truncation marker. Read-only tasks get no patch. README updated.
 - [2026-12-14] - [Fix] - Reviewer patch is wrapped in `<<<BEGIN PATCH>>>`/`<<<END PATCH>>>` markers and described as worker-authored data; write tasks saved before this change now say the patch is unavailable instead of silently omitting it; `max_patch_chars` added to the example configs; README warns that untracked, non-ignored files are sent to the reviewer.
 - [2026-12-14] - [Feat] - Added the architecture animation (`docs/assets/hero.gif`) to the landing page's "How it works" section.
