@@ -3,6 +3,9 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- [2026-12-14] - [Feat] - Added a single-file landing page `index.html` for GitHub Pages at https://salma71.github.io/bouncer/ (no build step, no external requests, no tracking), with the seeded-defect proof clearly labelled, install steps, and the honest limits.
+
 ### Changed
 - [2026-12-14] - [Refactor] - Relicensed from MIT to Apache-2.0 and added a `NOTICE` file naming the copyright holder; removed `.mailmap`; updated the README badge, license section and roadmap, and `pyproject.toml`. History starts fresh at v0.1.0.
 

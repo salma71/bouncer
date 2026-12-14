@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bouncer: your AI agents grade their own homework. Hire a bouncer.</title>
+<meta name="description" content="Open-source CLI that makes coding agents show their work. Your checks run as real commands, a different agent reviews, and three failed rounds hand the task to a human.">
+<meta property="og:title" content="bouncer: hire a bouncer for your coding agents">
+<meta property="og:description" content="Your checks run as commands, a different agent reviews, and three strikes means a human decides. Zero dependencies, Apache-2.0.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://salma71.github.io/bouncer/">
+<meta property="og:image" content="https://salma71.github.io/bouncer/docs/assets/social_preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://salma71.github.io/bouncer/">
+<style>
+:root{--bg:#0b0d12;--panel:#141824;--line:#232a3b;--text:#e8ecf4;--mute:#9aa4b8;--green:#3fb950;--red:#f85149;--amber:#f2cc60;--violet:#a78bfa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--green);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+nav .logo{font-weight:800;font-size:20px;color:var(--text)}
+nav .links a{margin-left:20px;color:var(--mute);font-size:14px}
+.hero{text-align:center;padding:64px 0 40px;background:radial-gradient(60% 50% at 50% 0%,rgba(63,185,80,.14),transparent 70%)}
+.door{font-size:64px;line-height:1}
+h1{font-size:clamp(34px,6vw,60px);line-height:1.08;margin:16px auto 14px;max-width:16ch;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--green)}
+.sub{color:var(--mute);font-size:clamp(17px,2.4vw,20px);max-width:640px;margin:0 auto 28px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:700;border:1px solid var(--line);color:var(--text)}
+.btn.primary{background:var(--green);color:#04210b;border-color:var(--green)}
+.btn:hover{text-decoration:none;filter:brightness(1.1)}
+.badges{margin-top:22px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:12px}
+.badges span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--mute)}
+section{padding:56px 0}
+h2{font-size:clamp(26px,4vw,36px);margin:0 0 10px;letter-spacing:-.01em}
+.lead{color:var(--mute);max-width:720px;margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(63,185,80,.15);color:var(--green);font-weight:800;margin-bottom:10px}
+.vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.vs .bad{border-color:rgba(248,81,73,.4)}
+.vs .good{border-color:rgba(63,185,80,.45)}
+.tag{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.bad .tag{color:var(--red)}.good .tag{color:var(--green)}
+pre{margin:0;background:#07090d;border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d6deeb;white-space:pre-wrap;word-break:break-word}
+.pass{color:var(--green)}.fail{color:var(--red)}.dim{color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.shot{width:100%;border-radius:14px;border:1px solid var(--line);display:block}
+.code{position:relative}
+.copy{position:absolute;top:8px;right:8px;background:var(--panel);color:var(--mute);border:1px solid var(--line);border-radius:8px;font-size:12px;padding:4px 10px;cursor:pointer}
+.copy:hover{color:var(--text)}
+.limits{border-left:3px solid var(--amber);background:rgba(242,204,96,.06);padding:14px 18px;border-radius:0 12px 12px 0;color:var(--mute);font-size:15px}
+.limits strong{color:var(--amber)}
+footer{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--mute);font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <span class="logo">🚪 bouncer</span>
+    <span class="links"><a href="#proof">Proof</a><a href="#how">How it works</a><a href="#install">Install</a><a href="https://github.com/salma71/bouncer">GitHub</a></span>
+  </nav>
+
+  <header class="hero">
+    <div class="door" aria-hidden="true">🚪</div>
+    <h1>Your AI agents grade their own <em>homework.</em></h1>
+    <p class="sub">Bouncer makes coding agents show their work before they call it done. Your checks run as real commands, a different agent reviews, and after three strikes a human decides.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Try it in 60 seconds</a>
+      <a class="btn" href="https://github.com/salma71/bouncer">★ View on GitHub</a>
+    </div>
+    <div class="badges"><span>Apache-2.0</span><span>Python 3.11+</span><span>0 dependencies</span><span>No API keys for the offline demo</span></div>
+  </header>
+
+  <section id="proof">
+    <h2>Green tests. Wrong code.</h2>
+    <p class="lead">Agents are great at making existing tests pass. The danger is the requirement your tests never assert. Here is the launch demo: three unit tests pass, and the reviewer still catches the spec violation.</p>
+    <div class="vs">
+      <div class="card bad">
+        <span class="tag">Without a bouncer</span>
+        <pre><span class="dim">$ pytest</span>
+<span class="pass">=== 3 passed in 0.01s ===</span>
+<span class="dim">agent: "Done!" → opens a PR</span>
+<span class="fail">header values silently lowercased</span></pre>
+      </div>
+      <div class="card good">
+        <span class="tag">With bouncer</span>
+        <pre><span class="dim">$ bouncer verify proof-casing</span>
+<span class="pass">  PASS 1. pytest passes</span>
+<span class="pass">  PASS 2. the test file is untouched</span>
+<span class="fail">  reviewer: FAIL</span>
+proof-casing: <span class="fail">blocked</span>
+<span class="dim">  "Preserve original casing: NOT MET"</span></pre>
+      </div>
+    </div>
+    <p class="note">The casing bug was seeded on purpose for the demo, and the review is a recorded real session, one run, not a benchmark. Re-run the offline version yourself with <code>./examples/demo/run_proof.sh --mock</code> (the mock reviewer is a simple check, not a model).</p>
+  </section>
+
+  <section>
+    <img class="shot" src="docs/assets/terminal.gif" alt="Terminal: one task passes review and is marked done, another is blocked by the reviewer, fixed, and passes." loading="lazy">
+    <p class="note">Real output from the offline demo with free mock workers: blocked, fixed, then done.</p>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <p class="lead">You describe the work. Your agent picks the cheapest capable worker. Commands, not vibes, decide what "done" means.</p>
+    <div class="grid">
+      <div class="card"><div class="num">1</div><h3>Route</h3><p>The cheapest worker and lowest effort that fits, with a one-line reason.</p></div>
+      <div class="card"><div class="num">2</div><h3>Check</h3><p>Every <code>DONE WHEN:</code> line ending in <code>[cmd: …]</code> is run by bouncer itself.</p></div>
+      <div class="card"><div class="num">3</div><h3>Review</h3><p>A different worker reviews the brief, the check results and the report. It must say <code>VERDICT: PASS</code>.</p></div>
+      <div class="card"><div class="num">4</div><h3>Three strikes</h3><p>Blocked work is fixed and re-checked. After 3 failed rounds, a human decides.</p></div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card"><h3>Read-only by default</h3><p>Edits need <code>--write</code> and a git repo. <code>--allow-path</code> blocks changes outside the files you list.</p></div>
+      <div class="card"><h3>Any worker is a command</h3><p>Claude, Codex, a local model: if it reads stdin and prints a report, it works. One line in <code>bouncer.toml</code>.</p></div>
+      <div class="card"><h3>See the spend</h3><p><code>bouncer cost</code> shows runs, time and estimated cost per worker. Estimates, not a bill.</p></div>
+      <div class="card"><h3>Optional Opus advisor</h3><p>One second opinion, only when checks show a verified stall. Off by default.</p></div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Try it in 60 seconds</h2>
+    <p class="lead">Needs Python 3.11+, Git and <code>pytest</code>. No API keys for the offline demos. Not on PyPI yet, so install from the repo.</p>
+    <div class="code"><button class="copy" data-copy="install">Copy</button>
+<pre id="install-cmd">git clone https://github.com/salma71/bouncer.git &amp;&amp; cd bouncer
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+python -m pip install -e . pytest
+./examples/demo/run_proof.sh --mock</pre></div>
+    <p class="note">Prefer pipx? <code>pipx install git+https://github.com/salma71/bouncer.git</code>. Full steps and troubleshooting are in the <a href="https://github.com/salma71/bouncer#install">README</a>.</p>
+  </section>
+
+  <section>
+    <div class="limits"><strong>Honest limits.</strong> Approvals are a record, not an enforced lock: your scripts or CI check <code>bouncer check-approval</code>. Cost figures are estimates from character counts. Real-worker testing on large multi-file tasks is still on the roadmap.</div>
+  </section>
+
+  <footer>
+    <p>🚪 bouncer v0.1.0 · Apache-2.0 · <a href="https://github.com/salma71/bouncer">GitHub</a> · <a href="https://github.com/salma71/bouncer/releases/tag/v0.1.0">Release</a> · <a href="https://github.com/salma71/bouncer/issues">Issues</a></p>
+  </footer>
+</div>
+<script>
+document.querySelector('.copy').addEventListener('click',function(){
+  var b=this;
+  navigator.clipboard.writeText(document.getElementById('install-cmd').innerText).then(function(){
+    b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500);
+  });
+});
+</script>
+</body>
+</html>
