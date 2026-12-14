@@ -61,7 +61,9 @@ def call(*args: str) -> tuple[int, str]:
 
 
 def git(ws: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=ws, check=True, capture_output=True)
+    # ENV is passed explicitly: the start-state commit happens before it is applied to os.environ,
+    # and a CI machine has no global git identity
+    subprocess.run(["git", *args], cwd=ws, check=True, capture_output=True, env=dict(os.environ, **ENV))
 
 
 def gate_ops(ws: Path, task_label: str, ops: list[dict]) -> list[str]:
