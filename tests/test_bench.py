@@ -1,9 +1,12 @@
 """The offline bench harness runs end to end and its results are honestly labelled. No network, no model."""
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
-from bench import run as bench
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bare `pytest` does not put the repo root on sys.path
+from bench import run as bench  # noqa: E402
 
 
 @pytest.fixture(scope="module")
