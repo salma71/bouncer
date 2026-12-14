@@ -136,7 +136,7 @@ python -m pip install -e . pytest
   </section>
 
   <section>
-    <div class="limits"><strong>Honest limits.</strong> Approvals are a record, not an enforced lock: your scripts or CI check <code>bouncer check-approval</code>. Cost figures are estimates from character counts. Real-worker testing on large multi-file tasks is still on the roadmap.</div>
+    <div class="limits"><strong>Honest limits.</strong> The approval gate is a guardrail, not a security boundary: <code>bouncer approve</code> needs a <code>done</code> task and binds to the commit and working tree, and <code>bouncer check-approval</code> (or the optional pre-push hook) fails if either changed, but <code>git push --no-verify</code> bypasses the hook. Cost figures are estimates from character counts. Real-worker testing on large multi-file tasks is still on the roadmap.</div>
   </section>
 
   <footer>

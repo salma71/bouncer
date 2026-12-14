@@ -31,5 +31,5 @@ Yet the implementation actively corrupts auth tokens, headers, and casing-sensit
 1. **Checks pass**: Bouncer runs `pytest` and `git diff --quiet HEAD -- test_headers.py`. Both pass.
 2. **Independent Reviewer inspects diff**: A fresh reviewer session compares the diff against the full prompt specification.
 3. **Reviewer catches the unasserted requirement**: It flags `v.lower()` as violating the requirement to preserve value casing and issues `VERDICT: FAIL`.
-4. **Task marked blocked**: The code is marked `blocked` in `.bouncer/tasks/proof-casing.json` and cannot advance to `done`. CI and pre-push scripts check task status (confirming `done`) separately from approval tracking (`bouncer check-approval` tracks recorded human sign-off).
+4. **Task marked blocked**: The code is marked `blocked` in `.bouncer/tasks/proof-casing.json` and cannot advance to `done`. `bouncer approve` refuses a task that is not `done`, so this one cannot be approved until the fix passes. An approval, once given, is bound to the commit and working tree and checked by `bouncer check-approval` (or the optional pre-push hook).
 5. **Fixed and verified**: Replacing `headers.py` with `headers_fixed.py` (which preserves value casing) passes both automated checks and reviewer sign-off, marking the task `done`.
