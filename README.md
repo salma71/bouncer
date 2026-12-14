@@ -156,6 +156,12 @@ Run the launch proof demo showing how Bouncer catches unasserted spec gaps offli
 ./examples/demo/run_proof.sh --mock
 ```
 
+Or play the whole story (checks pass, the reviewer blocks a sneaky patch, a fix is approved, the approval is bound to HEAD and the tree, then an edit invalidates it) in a throwaway repo:
+```bash
+bash examples/demo/run_story.sh
+```
+It uses a scripted mock worker and mock reviewer, so it shows the flow, not real review quality, and nothing in it is enforced in CI.
+
 Or run the general offline workflow demo with mock workers:
 ```bash
 ./examples/demo/run.sh
