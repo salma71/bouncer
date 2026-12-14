@@ -1,0 +1,57 @@
+# bouncer.toml: who does what, and who checks it.
+# Each worker is any command that reads the prompt on stdin and prints a report on stdout.
+# `cmd` is read-only. `write_cmd` is used only when you pass --write.
+# cost_per_1k_chars is YOUR estimate in USD (prompt + report size); bouncer never calls a billing API.
+
+[workers.mock-a]            # free and offline, for trying bouncer
+description = "mock: the cheap worker for trying bouncer"
+cmd = ["python3", "-m", "bouncer.mock_worker"]
+write_cmd = ["python3", "-m", "bouncer.mock_worker"]
+cost_per_1k_chars = 0.0
+
+[workers.mock-b]
+description = "mock: the strong worker and reviewer"
+cmd = ["python3", "-m", "bouncer.mock_worker"]
+cost_per_1k_chars = 0.0
+
+# Real workers: uncomment what you have installed, then run `bouncer doctor`.
+# Read-only runs verified with Claude Code 2.1.332 and codex-cli 0.166.0.
+# [workers.claude-sonnet]   # cheap and fast
+# cmd = ["claude", "-p", "--model", "sonnet", "--permission-mode", "plan"]
+# write_cmd = ["claude", "-p", "--model", "sonnet", "--permission-mode", "acceptEdits"]
+# cost_per_1k_chars = 0.004
+# description = "fast and cheap: small edits, summaries, ordinary fixes"   # your agent reads this via `bouncer workers`
+# [workers.claude-sonnet.effort_args]      # how bouncer asks this worker to think harder or lighter
+# low  = ["--effort", "low"]
+# high = ["--effort", "high"]
+#
+# [workers.claude-opus]     # slow and strong: planning, hard reviews
+# cmd = ["claude", "-p", "--model", "opus", "--permission-mode", "plan"]
+# cost_per_1k_chars = 0.02
+#
+# [workers.codex]
+# cmd = ["codex", "exec", "--sandbox", "read-only", "-"]
+# write_cmd = ["codex", "exec", "--sandbox", "workspace-write", "-"]
+# cost_per_1k_chars = 0.01
+# [workers.codex.effort_args]
+# low  = ["-c", 'model_reasoning_effort="low"']
+# high = ["-c", 'model_reasoning_effort="high"']
+
+# Routes: first match wins. Match on --type and/or --complexity.
+[[routes]]
+match = { type = "edit", complexity = "complex" }
+worker = "mock-b"
+# effort = "high"   # optional: needs [workers.mock-b.effort_args] high = [...]
+
+[[routes]]
+match = { type = "edit" }
+worker = "mock-a"
+
+[default]
+worker = "mock-a"
+
+# The reviewer must differ from the implementer (bouncer swaps it if they match).
+[review]
+reviewer = "mock-b"
+# require_independent = true   # refuse to run if only one worker exists (no self-review)
+max_rounds = 3   # failed reviews before a human must step in (default 3)

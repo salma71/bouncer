@@ -1,0 +1,101 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/).
+
+## [Unreleased]
+### Changed
+- [2026-12-14] - [Refactor] - Relicensed from MIT to Apache-2.0 and added a `NOTICE` file naming the copyright holder; removed `.mailmap`; updated the README badge, license section and roadmap, and `pyproject.toml`. History starts fresh at v0.1.0.
+
+### Fixed
+- [2026-12-14] - [Fix] - `--allow-path` scope check now also counts files changed by commits the worker made since the run started (HEAD is stored in the task's scope), not just uncommitted files.
+- [2026-12-14] - [Fix] - `--allow-path` globs such as `*` no longer match paths outside `--cwd` (`../x`); those are always out of scope.
+- [2026-12-14] - [Fix] - Task labels ending in a newline (`"foo\n"`) are now rejected (`fullmatch` instead of `match`), as `SECURITY.md` says.
+- [2026-12-14] - [Fix] - README flowchart: the two nodes that shared the id `A` no longer merge (`bouncer approve` is now `G`).
+- [2026-12-14] - [Fix] - README no longer says the reviewer is "never" the worker that wrote the change; with only one worker it reviews its own change.
+- [2026-12-14] - [Refactor] - Expanded the README Install section: clone-and-venv steps, the `pipx install git+https://github.com/salma71/bouncer.git` alternative (valid once the repo is public), a clear note that the package is not on PyPI yet, and a short troubleshooting list.
+- [2026-12-14] - [Fix] - `bouncer verify --no-review` with passing checks now leaves the task `awaiting-verification` (no round counted, exit 1) instead of `done`.
+- [2026-12-14] - [Docs] - README: added an Install section before "Try it in 60 seconds", removed the duplicate install steps, fixed the "done" wording for `--no-review`, and moved the file-scope guard off the roadmap. Updated `skills/bouncer/SKILL.md` for `--allow-path` and `--no-review`.
+- [2026-12-14] - [Fix] - Qualified the README claim that "done" always needs a different agent's sign-off: `bouncer verify --no-review` can mark a task `done` once the checks pass, and without a second worker the reviewer is a same-worker self-review. Also reworded "Strongest.".
+- [2026-12-14] - [Feat] - Added `[project.urls]` (Homepage, Repository, Issues) pointing at https://github.com/salma71/bouncer to `pyproject.toml`.
+- [2026-12-14] - [Refactor] - Dropped `docs/index.html` from the launch docs again to match main's decision in 3ae7d42 (the README and its GIFs are the page); the earlier `docs/index.html` entries below describe a file that is no longer shipped. `docs/assets/social_preview.png` is kept for the GitHub social preview setting.
+- [2026-12-11] - [Type: Fix] - Replaced the landing-page mock quickstart block with abridged lines from a real `--mock` run, described the mock reviewer as a `v.lower()` check rather than an exact review, restored the trimmed transcript sentence in the README excerpt, and labeled the tests-passed box as an illustration.
+- [2026-12-11] - [Type: Fix] - Labeled the landing proof card so the seeded casing defect, the recorded real review, and the offline `--mock` reviewer are distinct; marked paraphrased review text and shortened terminal output as summaries and excerpts; and removed the remaining README claims that the Opus advisor always weighs in or that the recorded run shows the advisor participated.
+- [2026-12-11] - [Type: Fix] - Resolved launch audit findings: fixed mobile viewport layout in `docs/index.html` using `minmax(0, 1fr)` grid tracks, `min-width: 0`, and `<pre><code>` wrapping to eliminate horizontal document widening at 320px and 375px; regenerated `docs/assets/social_preview.png` with a drawn door icon and unclipped multi-line headline; and aligned launch documentation in `README.md` to eliminate unsupported Git interception claims, accurately qualify Claude Sonnet 5.5 configured with an Opus advisor without billing claims, distinguish seeded defects from recorded and mock reviews, and clearly qualify workflow illustrations.
+
+### Added
+- [2026-12-14] - [Feat] - `bouncer run --allow-path GLOB` (repeatable) snapshots dirty files at run start; `bouncer verify` adds a failing `scope` check for any other changed file (`.bouncer/` ignored, paths relative to `--cwd`, forced reruns keep the first snapshot), which skips the reviewer.
+- [2026-12-14] - [Feat] - Added `bouncer --version`.
+- [2026-12-14] - [Feat] - Added `tests/test_multifile_write.py` covering the scope guard, `--no-review` and multi-file writes with mock workers.
+- [2026-12-14] - [Feat] - Added `.mailmap` so `git shortlog` shows one identity for the maintainer.
+- [2026-12-11] - [Type: Feat] - Added responsive static GitHub Pages landing site in `docs/index.html` for publishing from `main` -> `/docs` at `/bouncer/` subpath with no build dependencies or tracking, featuring one-click GitHub CTA, live demo comparison, and offline quickstart.
+- [2026-12-11] - [Type: Feat] - Generated 1280x640 static social preview card in `docs/assets/social_preview.png` (51.3 KB) highlighting specification gap detection and independent review blocking.
+- [2026-12-10] - [Type: Feat] - Launch proof demo fixture in `examples/demo/casing_fixture/` demonstrating how Bouncer catches unasserted spec requirements (preserving value casing during case-insensitive key lookup) that pass narrow automated unit tests.
+- [2026-12-10] - [Type: Feat] - Rerunnable demo runner `examples/demo/run_proof.sh` supporting both live Claude reviewer execution and offline `--mock` verification, with strict assertions guarding against false positives.
+- [2026-12-10] - [Type: Feat] - Offline regression tests in `tests/test_launch_proof.py` asserting reproduction of the verification gap, clean separation of reference assertions, negative-path validation for false successes (including check failures, unexpected passes, unrelated findings, and process errors), and absence of docstring spoilers.
+- [2026-12-10] - [Type: Feat] - Sanitized real run transcript in `docs/assets/launch_proof_transcript.txt` documenting Attempt 1 (checks PASS -> reviewer FAIL -> blocked) and Attempt 2 (checks PASS -> reviewer PASS -> done) with reconciled command sequence, run counts, and baseline commit tracking.
+
+### Changed
+- [2026-12-11] - [Type: Refactor] - Restructured `README.md` to present the launch proof and no-key offline quickstart directly below the intro before the team analogy and routing details, leading with all tests passing while the reviewer caught the spec defect.
+- [2026-12-11] - [Type: Fix] - Revised launch materials and image alt text to eliminate unsupported release-gate claims (e.g. "Shipping always waits for a human"), explicitly documenting that Bouncer records task status and human approvals separately without intercepting Git commands, and preserving character-based cost labeling.
+- [2026-12-10] - [Type: Refactor] - Updated README with prominent "What does Bouncer catch that my tests don't?" section positioned above model routing details.
+- [2026-12-10] - [Type: Fix] - Corrected recorded cost estimate in README to $0.0123 (~1.2 cents), labeled costs as model-routing estimates rather than actual billing, and clarified pre-push approval tracking without implying an external production release gate.
+- [2026-12-10] - [Type: Refactor] - Made offline quickstart copy-pasteable from a clean checkout with explicit prerequisites (Python 3.11+, pytest) and no API keys or accounts.
+- [2026-12-10] - [Type: Fix] - Hardened test file check in brief and fixture to inspect against `HEAD` (`git diff --quiet HEAD -- test_headers.py`), preventing staged edits from passing undetected.
+- [2026-12-10] - [Type: Refactor] - Cleaned fixture docstrings to remove defect spoilers, ensuring reviewers inspect code logic rather than developer hints.
+- [2026-12-10] - [Type: Fix] - Hardened `run_proof.sh` to enforce exact `VERDICT: FAIL` on line 1, verify reviewer process success, and ensure findings tie value transformation to `headers.py`.
+- [2026-12-10] - [Type: Fix] - Corrected README and fixture docs to clarify that CI must check task status separately from `bouncer check-approval`, which tracks recorded human approvals.
+- [2026-12-10] - [Type: Fix] - Require a failing returned-value casing finding and fresh successful reviewer evidence for both launch proof attempts, with offline regressions for false findings and missing or failed reviews.
+
+### Changed
+- `desktop.gif` and the README now show the real setup order: install the CLI, copy the skills to `~/.claude/skills`, `bouncer init`, then start a new Claude session and type `/bouncer`.
+- Removed `docs/index.html`. The README and its GIFs are the page.
+- Workers are named after the model: `claude-sonnet-5-5`, `claude-opus-5-5`, `gpt-6-2-sol` (run through the Codex CLI with `-m gpt-6.2-sol`). The hero shows the model names.
+- `bouncer init` (Claude template) is budget first: Sonnet at low effort is the default, Opus only for complex edits, and the reviewer is a new `claude-sonnet-5-5-reviewer` (a fresh Sonnet session with `advisorModel: opus` passed through `--settings`, review only, no write command). Review effort is medium.
+- The `bouncer` skill opens with a "Budget first (always)" section. The README has "Budget first, always" and "Use it from Claude Desktop, call the other models from the terminal".
+
+### Added
+- `desktop.gif`, an illustration (labelled as one, not a screen recording) of the Claude desktop app driving bouncer, with the CLIs bouncer calls for the worker and reviewer.
+- `examples/demo/run_real.sh` and a second terminal recording, `terminal_real.gif`, from a real run: Claude Sonnet 5.5 fixes a bug at low effort, the checks pass, the Sonnet reviewer with an Opus advisor approves, and the cost is shown. Built from the saved transcript `docs/assets/real_run.txt`.
+- The hero and terminal visuals show the log, skill attachment and Claude as the default worker.
+- Skill injection. Register skills under `[skills.<name>]` (path, description, `requires`), attach them to a worker with `skills = [...]` or to one run with `bouncer run --skill <name>`, and list the menu with `bouncer skills`. The skill text (front matter removed, max 20,000 chars) is prepended to the worker's prompt, so Claude and Codex get the same instructions with no per-agent setup. Only registered skills can be attached. The reviewer does not get them. `bouncer doctor` checks the files.
+- `bouncer init` writes Claude as the default worker (Sonnet), Opus as the strong worker and the reviewer, and adds Codex when it is installed, whenever `claude` is on PATH. `--template mock|claude|auto` forces a choice. The `bouncer` skill now tells the agent to use an advisor (Claude Code: `/advisor opus`) for the worker and effort decision and to read `bouncer logs` on failure.
+- Run logs. Every task writes `.bouncer/logs/<label>.log`: the exact worker command, full stdout and stderr (kept even when the worker exits 0 and on timeouts), each `[cmd:]` check with its output, the reviewer run and the verdict, all timestamped. `bouncer logs [label] [--tail N] [--errors]` reads them and `bouncer -v ...` streams the same events to stderr.
+- `hero.gif` and `terminal.gif` (rendered from the SVGs by `docs/assets/render_gifs.py`) so the README visuals show in viewers that don't play SVG animation. The README uses plain markdown images.
+- One-AI setups work: with a single worker the review runs as a labelled `self-review` (stored as `verification.independent = false`). `[review] require_independent = true` refuses that.
+- README: "Why skills, not another agent" with a comparison against what devs usually do.
+- The agent chooses the worker and the effort, not the human. `bouncer workers` (and `--json`) prints the menu, workers take a `description`, `bouncer run --why` stores the agent's reason on the task, and the `bouncer` skill says how to choose. Routes are the fallback.
+- The router picks the effort as well as the worker. Routes and `[default]` take `effort = "high"`, workers map efforts to command-line args under `effort_args`, `--effort` overrides per run, and `[review] effort` sets the reviewer's. An effort a worker has no mapping for fails before anything runs. The chosen effort is stored on the task.
+- Review rounds are capped. After `max_rounds` failed verifications (default 3, set under `[review]`) a task becomes `needs-human` and bouncer stops looping. `bouncer reopen <label>` is how a human gives it more rounds. A forced re-run keeps the count.
+- The hero animation now shows the human steps (write the brief, OK the ship, decide after 3 failed rounds), where each skill is used, and example agents for the workers and the reviewer.
+- Animated README visuals (`docs/assets/hero.svg`, `terminal.svg`) generated by `docs/assets/build_assets.py`. The terminal text is captured from a real run of the demo.
+- The hero animation and the demo now show the blocked path: blocked, fixed, verified again, done.
+- Working offline demo in `examples/demo` (`run.sh`, briefs, a buggy project, real-worker config).
+- Skills `bouncer-brief` and `bouncer-review`.
+- Tests that guard the skills, the demo, the README images and links, and that the committed SVGs match the generator.
+- `bouncer run` prints the report path relative to the current directory.
+
+### Fixed
+- The reviewer is now shown the results of bouncer's own `[cmd: ...]` checks. Before, a reviewer could fail correct work because the worker could not run the tests itself (found testing write mode with real Claude and Codex workers).
+
+### Changed
+- Renamed the project from baton to bouncer: package `bouncer-ai`, command `bouncer`, config `bouncer.toml`, state dir `.bouncer/`, env vars `BOUNCER_HOME` and `BOUNCER_CONFIG`.
+### Fixed
+- `bouncer init` pins the mock workers to the interpreter running bouncer, so a pip-installed bouncer works without an activated venv.
+
+### Changed
+- Task labels are validated so they cannot escape `.bouncer/`.
+- Task files are written atomically.
+- `--write` is refused outside a git repo.
+- Tested read-only mode against real Claude Code and Codex CLIs; documented the plan-file caveat.
+
+### Added
+- [2026-12-10] - [Type: Feat] - Added an opt-in, cross-provider one-shot Opus advisor for verified reasoning stalls, with recorded evidence, primary-worker retry, independent review, and a macOS Claude Desktop setup guide.
+
+## [0.1.0] - 2026-12-09
+### Added
+- `bouncer run`, `verify`, `status`, `cost`, `approve`, `check-approval`, `doctor`, `init`.
+- Config-driven routing by task type and complexity.
+- `DONE WHEN:` criteria with `[cmd: ...]` checks and manual evidence.
+- Independent reviewer that must differ from the implementer.
+- Read-only default; `--write` requires a worker `write_cmd`.
+- Offline mock worker and a Claude Code skill.

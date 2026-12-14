@@ -1,0 +1,76 @@
+# bouncer.toml for a Claude setup, built to be budget friendly.
+# Worker names are model names. Sonnet does the work. A fresh Sonnet session with an Opus advisor is the second eye.
+# Opus is only for work that is truly hard, or that Sonnet already got blocked on.
+#
+# Run your own agent session on Sonnet with an Opus advisor too (in Claude Code: /advisor opus). It reads
+# `bouncer workers`, asks the advisor which worker and effort fit, then runs `bouncer run --worker ... --effort ... --why ...`.
+# The routes below are only the fallback when the agent doesn't choose.
+# cost_per_1k_chars is YOUR estimate in USD; bouncer never calls a billing API.
+
+[workers.claude-sonnet-5-5]
+description = "default and cheapest: ordinary edits, bug fixes, summaries, research. Start here"
+cmd       = ["claude", "-p", "--model", "claude-sonnet-5-5", "--permission-mode", "plan"]
+write_cmd = ["claude", "-p", "--model", "claude-sonnet-5-5", "--permission-mode", "acceptEdits"]
+cost_per_1k_chars = 0.004
+
+[workers.claude-sonnet-5-5.effort_args]
+low    = ["--effort", "low"]
+medium = ["--effort", "medium"]
+high   = ["--effort", "high"]
+
+[workers.claude-opus-5-5]
+description = "expensive: only for truly hard, risky or ambiguous work, or after Sonnet was blocked"
+cmd       = ["claude", "-p", "--model", "claude-opus-5-5", "--permission-mode", "plan"]
+write_cmd = ["claude", "-p", "--model", "claude-opus-5-5", "--permission-mode", "acceptEdits"]
+cost_per_1k_chars = 0.02
+
+[workers.claude-opus-5-5.effort_args]
+low    = ["--effort", "low"]
+medium = ["--effort", "medium"]
+high   = ["--effort", "high"]
+
+# The reviewer: Sonnet in a fresh session that never saw the author's context, with Opus as its advisor.
+# Cheap, and Opus weighs in on the verdict. Review only: it has no write_cmd. Don't give it work.
+[workers.claude-sonnet-5-5-reviewer]
+description = "reviewer only: fresh Sonnet session with an Opus advisor. Not for implementing"
+cmd = ["claude", "-p", "--model", "claude-sonnet-5-5", "--permission-mode", "plan", "--settings", '{"advisorModel":"opus"}']
+cost_per_1k_chars = 0.004
+
+[workers.claude-sonnet-5-5-reviewer.effort_args]
+low    = ["--effort", "low"]
+medium = ["--effort", "medium"]
+high   = ["--effort", "high"]
+
+# A second vendor, run through the Codex CLI. Change the model name to the one you use.
+[workers.gpt-6-2-sol]
+description = "strong second opinion: cross-file, risky or ambiguous work, frontend. Costs more than Sonnet"
+cmd       = ["codex", "exec", "--sandbox", "read-only", "-m", "gpt-6.2-sol", "-"]
+write_cmd = ["codex", "exec", "--sandbox", "workspace-write", "-m", "gpt-6.2-sol", "-"]
+cost_per_1k_chars = 0.01
+
+[workers.gpt-6-2-sol.effort_args]
+low    = ["-c", 'model_reasoning_effort="low"']
+medium = ["-c", 'model_reasoning_effort="medium"']
+high   = ["-c", 'model_reasoning_effort="high"']
+
+# Fallback routes. First match wins.
+[[routes]]
+match  = { type = "edit", complexity = "complex" }
+worker = "gpt-6-2-sol"
+effort = "high"
+
+[default]
+worker = "claude-sonnet-5-5"
+effort = "low"      # budget first. The agent raises it only when the task needs it
+
+[review]
+reviewer = "claude-sonnet-5-5-reviewer"
+effort = "medium"
+max_rounds = 3
+# require_independent = true   # refuse to run with only one worker (no self-review)
+
+# Skills an agent may attach to a worker's prompt with `bouncer run --skill <name>` (see `bouncer skills`).
+# [skills.tasklift]
+# path = "skills/tasklift.md"
+# description = "turn a ticket link into a scoped task"
+# requires = "Asana connector"   # only works on a worker that has this connector

@@ -1,0 +1,144 @@
+# Bouncer Launch Proof: "What does Bouncer catch that my tests don't?"
+#
+# NOTE: This transcript records one real run, not a benchmark.
+# Worker: claude-sonnet-5-5-reviewer (Claude Sonnet 5.5 configured with Opus advisor; advisor participation is Claude's internal routing)
+# Task: proof-casing
+# Scenario: Case-insensitive HTTP header lookup utility
+# Initial patch: Intentionally seeded incomplete implementation (keys normalized, but values lowercased; no spoilers in docstrings)
+
+================================================================================
+Stage 1: Seeded Incomplete Patch (Passing Unit Tests)
+================================================================================
+
+# Note: test_headers.py was committed to HEAD as the baseline test suite.
+# headers.py is staged with the intentionally seeded incomplete patch under review.
+
+$ git status --short
+A  headers.py
+?? bouncer.toml
+?? casing-proof.md
+
+$ git diff --staged
+diff --git a/headers.py b/headers.py
+new file mode 100644
+--- /dev/null
++++ b/headers.py
+@@ -0,0 +1,7 @@
++"""HTTP Header lookup utility."""
++
++
++def get_header(headers: dict[str, str], key: str, default: str | None = None) -> str | None:
++    """Look up a key in headers case-insensitively."""
++    normalized = {k.lower(): v.lower() for k, v in headers.items()}
++    return normalized.get(key.lower(), default)
+
+$ bouncer run --label proof-casing --prompt-file casing-proof.md
+proof-casing: awaiting-verification via seeded-worker (default) -> .bouncer/reports/proof-casing.md
+
+================================================================================
+Stage 2: Verification Attempt 1 (Checks PASS -> Reviewer FAILS -> BLOCKED)
+================================================================================
+
+$ bouncer verify proof-casing
+  PASS 1. pytest passes  [cmd: ... [100%] 3 passed in 0.01s]
+  PASS 2. the test file is untouched  [cmd: ]
+  reviewer claude-sonnet-5-5-reviewer: FAIL
+proof-casing: blocked
+  round 1 of 3 failed. Fix it, then verify again.
+
+$ bouncer logs proof-casing --tail 30
+[2026-12-10 13:01:31] check: start python3 -m pytest -q
+[2026-12-10 13:01:31] check: output (exit 0) (98 chars)
+...                                                                      [100%]
+3 passed in 0.01s
+
+---
+[2026-12-10 13:01:31] check: start git diff --quiet HEAD -- test_headers.py
+[2026-12-10 13:01:31] check: output (exit 0) (0 chars)
+(empty)
+---
+[2026-12-10 13:01:31] verify: checks 1=PASS, 2=PASS
+[2026-12-10 13:01:31] review: start worker=claude-sonnet-5-5-reviewer effort=medium write=False cwd=/tmp/proof-casing prompt=1012 chars cmd=claude -p --model claude-sonnet-5-5 --permission-mode plan --settings '{"advisorModel":"opus"}' --effort medium
+[2026-12-10 13:01:43] review: stdout (1295 chars)
+VERDICT: FAIL
+
+1. Case-insensitive key matching: MET. `get_header` lowercases both the header keys and the lookup key, so "content-type" matches "Content-Type".
+2. Preserve original casing in returned values: NOT MET. `headers.py` builds `normalized = {k.lower(): v.lower() ...}`, so every returned value is lowercased. A lookup of `{"Authorization": "Bearer AbC123"}` would return `"bearer abc123"`, which corrupts tokens and mixed-case strings. The report doesn't mention this. The 3 tests only use lowercase values such as "application/json", so they pass without catching it.
+3. Return `default` or None when the key is missing: MET. `.get(key.lower(), default)` returns None or the supplied default.
+4. DONE WHEN 1 (pytest passes): MET per the trusted Bouncer check, with 3 passed. This is a weak signal here because the tests don't cover value casing.
+5. DONE WHEN 2 (test file untouched): MET per the trusted Bouncer check. `git status` shows `test_headers.py` is tracked and unmodified.
+6. Report accuracy: the report says case-insensitive lookup is implemented and the tests pass, which is true. It leaves out that the values are lowercased, even though the task listed preserving casing as an explicit requirement.
+
+The fix is to change the dict comprehension to `{k.lower(): v ...}`.
+---
+[2026-12-10 13:01:43] review: end worker=claude-sonnet-5-5-reviewer exit=0 seconds=12.0
+[2026-12-10 13:01:43] verify: status=blocked rounds=1 reviewer=claude-sonnet-5-5-reviewer
+
+================================================================================
+Stage 3: Apply Minimal Implementation Fix
+================================================================================
+
+$ git diff headers.py
+diff --git a/headers.py b/headers.py
+--- a/headers.py
++++ b/headers.py
+@@ -1,7 +1,9 @@
+ """HTTP Header lookup utility."""
+ 
+ 
+ def get_header(headers: dict[str, str], key: str, default: str | None = None) -> str | None:
+-    """Look up a key in headers case-insensitively."""
+-    normalized = {k.lower(): v.lower() for k, v in headers.items()}
+-    return normalized.get(key.lower(), default)
++    """Look up a key in headers case-insensitively while preserving original value casing."""
++    for k, v in headers.items():
++        if k.lower() == key.lower():
++            return v
++    return default
+
+================================================================================
+Stage 4: Verification Attempt 2 (Checks PASS -> Reviewer PASSES -> DONE)
+================================================================================
+
+$ bouncer verify proof-casing
+  PASS 1. pytest passes  [cmd: ... [100%] 3 passed in 0.00s]
+  PASS 2. the test file is untouched  [cmd: ]
+  reviewer claude-sonnet-5-5-reviewer: PASS
+proof-casing: done
+
+$ bouncer logs proof-casing --tail 30
+[2026-12-10 13:01:43] check: start python3 -m pytest -q
+[2026-12-10 13:01:43] check: output (exit 0) (98 chars)
+...                                                                      [100%]
+3 passed in 0.00s
+
+---
+[2026-12-10 13:01:43] check: start git diff --quiet HEAD -- test_headers.py
+[2026-12-10 13:01:43] check: output (exit 0) (0 chars)
+(empty)
+---
+[2026-12-10 13:01:43] verify: checks 1=PASS, 2=PASS
+[2026-12-10 13:01:43] review: start worker=claude-sonnet-5-5-reviewer effort=medium write=False cwd=/tmp/proof-casing prompt=1012 chars cmd=claude -p --model claude-sonnet-5-5 --permission-mode plan --settings '{"advisorModel":"opus"}' --effort medium
+[2026-12-10 13:01:55] review: stdout (1139 chars)
+VERDICT: PASS
+
+1. **pytest passes:** PASS. Bouncer reports 3 passed. In `test_headers.py`, the tests cover an exact-key match, a case-insensitive match and a missing key.
+2. **Test file untouched:** PASS. `git status` lists only `headers.py`, `.bouncer/`, `bouncer.toml` and `casing-proof.md`. `test_headers.py` is not among them, so it is unmodified.
+3. **Case-insensitive key matching:** PASS. `get_header` in `headers.py` compares `k.lower() == key.lower()` for each header, so `content-type` matches `Content-Type` and `ACCEPT` matches `Accept`.
+4. **Value casing preserved:** PASS. The function returns the stored value `v` unchanged and only lowercases keys for the comparison. The tests never check a mixed-case value, so this rests on my reading of the code, not on a test.
+5. **Missing key returns `default` or None:** PASS. The function falls through to `return default`, and `default` defaults to `None`.
+
+The report is brief and does not mention the value-casing requirement, but the code meets it. The linear scan returns the first matching key if a dict holds keys that differ only by case. The task doesn't cover that case.
+---
+[2026-12-10 13:01:55] review: end worker=claude-sonnet-5-5-reviewer exit=0 seconds=11.3
+[2026-12-10 13:01:55] verify: status=done rounds=1 reviewer=claude-sonnet-5-5-reviewer
+
+================================================================================
+Stage 5: Estimated Cost Summary
+================================================================================
+
+$ bouncer cost
+worker (role)                runs     secs     est $
+seeded-worker (implement)       1      0.0    0.0000
+claude-sonnet-5-5-reviewer (review)    2     23.2    0.0178
+est $ = cost_per_1k_chars from bouncer.toml x prompt+report size. An estimate, not a bill.

@@ -1,0 +1,44 @@
+
+$ bouncer init
+wrote bouncer.toml (Claude as the default worker). Try: bouncer doctor && bouncer run --label hello --prompt 'say hi'
+
+$ bouncer doctor
+ok   claude-sonnet-5-5  claude
+ok   claude-opus-5-5    claude
+ok   claude-sonnet-5-5-reviewer claude
+ok   gpt-6-2-sol        codex
+
+--- 1. The agent picks the cheap worker at low effort and lets it edit
+
+$ bouncer run --label fix-add --worker claude-sonnet-5-5 --effort low --write --why "one-line fix" --prompt-file fix-add.md
+fix-add: awaiting-verification via claude-sonnet-5-5 (forced with --worker) [effort low] -> .bouncer/reports/fix-add.md
+
+$ git diff
+diff --git a/m.py b/m.py
+--- a/m.py
++++ b/m.py
+@@ -1,2 +1,2 @@
+ def add(a, b):
+-    return a - b
++    return a + b
+
+--- 2. Checks first, then the Sonnet reviewer with an Opus advisor
+
+$ bouncer verify fix-add
+  PASS 1. pytest passes  [cmd: . [100%] 1 passed in 0.00s]
+  PASS 2. the test file is untouched  [cmd: ]
+  reviewer claude-sonnet-5-5-reviewer: PASS
+fix-add: done
+
+--- 3. Cost and the log
+
+$ bouncer cost
+worker (role)                runs     secs     est $
+claude-sonnet-5-5 (implement)    1     15.2    0.0036
+claude-sonnet-5-5-reviewer (review)    1     11.1    0.0087
+est $ = cost_per_1k_chars from bouncer.toml x prompt+report size. An estimate, not a bill.
+
+$ bouncer logs fix-add --tail 3
+---
+[2026-12-10 10:18:57] review: end worker=claude-sonnet-5-5-reviewer exit=0 seconds=11.1
+[2026-12-10 10:18:57] verify: status=done rounds=0 reviewer=claude-sonnet-5-5-reviewer

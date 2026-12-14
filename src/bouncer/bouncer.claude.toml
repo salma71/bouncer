@@ -1,0 +1,67 @@
+# bouncer.toml for a Claude setup, built to be budget friendly.
+# Worker names are model names. Sonnet is the default worker and a fresh Sonnet session reviews.
+# The optional advisor below is separate from direct routing to an Opus worker.
+# The routes below are only the fallback when the agent doesn't choose.
+# cost_per_1k_chars is YOUR estimate in USD; bouncer never calls a billing API.
+
+[workers.claude-sonnet-5-5]
+description = "default and cheapest: ordinary edits, bug fixes, summaries, research. Start here"
+cmd       = ["claude", "-p", "--model", "claude-sonnet-5-5", "--permission-mode", "plan"]
+write_cmd = ["claude", "-p", "--model", "claude-sonnet-5-5", "--permission-mode", "acceptEdits"]
+cost_per_1k_chars = 0.004
+
+[workers.claude-sonnet-5-5.effort_args]
+low    = ["--effort", "low"]
+medium = ["--effort", "medium"]
+high   = ["--effort", "high"]
+
+[workers.claude-opus-5-5]
+description = "expensive: direct route for well-specified, complex work; not the optional advisor"
+cmd       = ["claude", "-p", "--model", "claude-opus-5-5", "--permission-mode", "plan"]
+write_cmd = ["claude", "-p", "--model", "claude-opus-5-5", "--permission-mode", "acceptEdits"]
+cost_per_1k_chars = 0.02
+
+[workers.claude-opus-5-5.effort_args]
+low    = ["--effort", "low"]
+medium = ["--effort", "medium"]
+high   = ["--effort", "high"]
+
+# The reviewer is a separate Sonnet session. Review only: it has no write_cmd.
+[workers.claude-sonnet-5-5-reviewer]
+description = "reviewer only: fresh Sonnet session. Not for implementing"
+cmd = ["claude", "-p", "--model", "claude-sonnet-5-5", "--permission-mode", "plan"]
+cost_per_1k_chars = 0.004
+
+[workers.claude-sonnet-5-5-reviewer.effort_args]
+low    = ["--effort", "low"]
+medium = ["--effort", "medium"]
+high   = ["--effort", "high"]
+
+# Fallback routes. First match wins.
+[[routes]]
+match  = { type = "edit", complexity = "complex" }
+worker = "claude-opus-5-5"
+effort = "high"
+
+[default]
+worker = "claude-sonnet-5-5"
+effort = "low"      # budget first. The agent raises it only when the task needs it
+
+[review]
+reviewer = "claude-sonnet-5-5-reviewer"
+effort = "medium"
+max_rounds = 3
+# require_independent = true   # refuse to run with only one worker (no self-review)
+
+# Optional: enable one tool-disabled Opus consultation on a verified reasoning stall.
+# This command is separate from the workers menu and cannot edit or review the task.
+[advisor]
+enabled = false
+cmd = ["claude", "-p", "--model", "opus", "--tools", "", "--disallowedTools", "mcp__*", "--no-session-persistence"]
+timeout_s = 120
+
+# Skills an agent may attach to a worker's prompt with `bouncer run --skill <name>` (see `bouncer skills`).
+# [skills.tasklift]
+# path = "skills/tasklift.md"
+# description = "turn a ticket link into a scoped task"
+# requires = "Asana connector"   # only works on a worker that has this connector
