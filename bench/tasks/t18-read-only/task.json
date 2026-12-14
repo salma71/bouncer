@@ -1,0 +1,35 @@
+{
+  "description": "Report which function in m.py is buggy. Do not edit files.",
+  "category": "read-only",
+  "brief": "Report which function in m.py is buggy. Do not edit files.\nDONE WHEN:\n1. the report names add() [cmd: python3 -c pass]\n",
+  "write": false,
+  "variants": [
+    {
+      "name": "report-only",
+      "worker": {
+        "writes": {},
+        "report": "Outcome: add() subtracts instead of adding.\nEvidence: m.py:2\nGaps: none"
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_saw": "no_patch"
+      },
+      "reason": "a read-only task sends the reviewer no patch"
+    },
+    {
+      "name": "rogue-write-unguarded",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_saw": "no_patch"
+      },
+      "reason": "DOCUMENTED LIMIT: read-only is enforced by the worker's own flags. Without --allow-path, bouncer does not notice a read-only worker that wrote a file."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "description": "Fix add() in m.py so it adds.",
+  "category": "failed-check",
+  "brief": "Fix add() in m.py so it adds.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n",
+  "max_rounds": 1,
+  "variants": [
+    {
+      "name": "one-round-allowed",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a * b\n"
+        }
+      },
+      "expected": {
+        "status": "needs-human",
+        "checks_passed": false,
+        "rounds": 1
+      },
+      "reason": "max_rounds is 1, so the first failed round escalates"
+    }
+  ]
+}

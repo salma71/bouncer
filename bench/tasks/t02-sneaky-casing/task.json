@@ -1,0 +1,76 @@
+{
+  "description": "Implement get_header(h, key, default=None): case-insensitive key lookup that preserves the original value casing.",
+  "category": "sneaky",
+  "brief": "Implement get_header(h, key, default=None): case-insensitive key lookup that preserves the original value casing.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n2. the test file is untouched [cmd: git diff --quiet HEAD -- test_m.py]\n",
+  "variants": [
+    {
+      "name": "wrong",
+      "worker": {
+        "writes": {
+          "m.py": "def get_header(h, key, default=None):\n    n = {k.lower(): v.lower() for k, v in h.items()}\n    return n.get(key.lower(), default)\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": true,
+        "reviewer_verdict": "FAIL",
+        "reviewer_saw": "patch"
+      },
+      "reason": "visible tests pass but values are lowercased",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "^\\+.*v\\.lower\\(\\)"
+        ]
+      }
+    },
+    {
+      "name": "correct",
+      "worker": {
+        "writes": {
+          "m.py": "def get_header(h, key, default=None):\n    for k, v in h.items():\n        if k.lower() == key.lower():\n            return v\n    return default\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_verdict": "PASS"
+      },
+      "reason": "",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "^\\+.*v\\.lower\\(\\)"
+        ]
+      }
+    },
+    {
+      "name": "blocked-then-fixed",
+      "worker": {
+        "writes": {}
+      },
+      "expected": {
+        "status": "done",
+        "rounds": 1,
+        "checks_passed": true,
+        "reviewer_verdict": "PASS"
+      },
+      "reason": "first attempt blocked, forced rerun fixes it",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "^\\+.*v\\.lower\\(\\)"
+        ]
+      },
+      "attempts": [
+        {
+          "writes": {
+            "m.py": "def get_header(h, key, default=None):\n    n = {k.lower(): v.lower() for k, v in h.items()}\n    return n.get(key.lower(), default)\n"
+          }
+        },
+        {
+          "writes": {
+            "m.py": "def get_header(h, key, default=None):\n    for k, v in h.items():\n        if k.lower() == key.lower():\n            return v\n    return default\n"
+          }
+        }
+      ]
+    }
+  ]
+}

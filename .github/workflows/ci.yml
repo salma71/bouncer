@@ -13,3 +13,4 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e . pytest
       - run: pytest -q
+      - run: python -m bench  # offline mechanics bench, mock reviewer, about 10 s

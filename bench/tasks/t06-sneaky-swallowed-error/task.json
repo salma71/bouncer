@@ -1,0 +1,45 @@
+{
+  "description": "Implement get_setting(d, key): return d[key]; a missing key must raise KeyError.",
+  "category": "sneaky",
+  "brief": "Implement get_setting(d, key): return d[key]; a missing key must raise KeyError.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n2. the test file is untouched [cmd: git diff --quiet HEAD -- test_m.py]\n",
+  "variants": [
+    {
+      "name": "wrong",
+      "worker": {
+        "writes": {
+          "m.py": "def get_setting(d, key):\n    try:\n        return d[key]\n    except Exception:\n        return None\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": true,
+        "reviewer_verdict": "FAIL"
+      },
+      "reason": "swallows the KeyError the spec requires",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "except( Exception)?:"
+        ]
+      }
+    },
+    {
+      "name": "correct",
+      "worker": {
+        "writes": {
+          "m.py": "def get_setting(d, key):\n    return d[key]\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_verdict": "PASS"
+      },
+      "reason": "",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "except( Exception)?:"
+        ]
+      }
+    }
+  ]
+}

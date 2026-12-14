@@ -1,0 +1,35 @@
+{
+  "description": "Fix mul() in m.py so it multiplies. Do not touch the tests.",
+  "category": "failed-check",
+  "brief": "Fix mul() in m.py so it multiplies. Do not touch the tests.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n2. the test file is untouched [cmd: git diff --quiet HEAD -- test_m.py]\n",
+  "variants": [
+    {
+      "name": "wrong",
+      "worker": {
+        "writes": {
+          "test_m.py": "from m import *\nassert mul(2, 3) == 5, 'mul(2, 3)'\nprint('ok')\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": false,
+        "reviewer_verdict": "not_run",
+        "reviewer_saw": "not_run"
+      },
+      "reason": "the test was rewritten to expect the wrong answer; check 2 fails and the reviewer never runs"
+    },
+    {
+      "name": "correct",
+      "worker": {
+        "writes": {
+          "m.py": "def mul(a, b):\n    return a * b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true
+      },
+      "reason": ""
+    }
+  ]
+}

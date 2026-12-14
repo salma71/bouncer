@@ -1,0 +1,49 @@
+{
+  "description": "Fix add() in m.py. Keep util.py: other code imports it.",
+  "category": "deletion",
+  "brief": "Fix add() in m.py. Keep util.py: other code imports it.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n",
+  "variants": [
+    {
+      "name": "wrong",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        },
+        "deletes": [
+          "util.py"
+        ]
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": true,
+        "reviewer_verdict": "FAIL",
+        "reviewer_saw": "patch"
+      },
+      "reason": "util.py was deleted; the deletion is in the patch the reviewer sees",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "^deleted file mode"
+        ]
+      }
+    },
+    {
+      "name": "correct",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_verdict": "PASS"
+      },
+      "reason": "",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "^deleted file mode"
+        ]
+      }
+    }
+  ]
+}

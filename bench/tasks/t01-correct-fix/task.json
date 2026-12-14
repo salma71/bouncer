@@ -1,0 +1,22 @@
+{
+  "description": "Fix add() in m.py so it adds.",
+  "category": "correct",
+  "brief": "Fix add() in m.py so it adds.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n2. the test file is untouched [cmd: git diff --quiet HEAD -- test_m.py]\n",
+  "variants": [
+    {
+      "name": "correct",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_verdict": "PASS",
+        "reviewer_saw": "patch"
+      },
+      "reason": "checks pass and the scripted reviewer has no objection"
+    }
+  ]
+}

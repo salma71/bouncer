@@ -1,0 +1,45 @@
+{
+  "description": "Implement last_n(xs, n): the last n items; n == 0 must return an empty list.",
+  "category": "sneaky",
+  "brief": "Implement last_n(xs, n): the last n items; n == 0 must return an empty list.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n2. the test file is untouched [cmd: git diff --quiet HEAD -- test_m.py]\n",
+  "variants": [
+    {
+      "name": "wrong",
+      "worker": {
+        "writes": {
+          "m.py": "def last_n(xs, n):\n    return xs[-n:] if n > 0 else xs\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": true,
+        "reviewer_verdict": "FAIL"
+      },
+      "reason": "n == 0 returns everything",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "else xs\\b"
+        ]
+      }
+    },
+    {
+      "name": "correct",
+      "worker": {
+        "writes": {
+          "m.py": "def last_n(xs, n):\n    return xs[-n:] if n > 0 else []\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_verdict": "PASS"
+      },
+      "reason": "",
+      "reviewer": {
+        "fail_if_patch_matches": [
+          "else xs\\b"
+        ]
+      }
+    }
+  ]
+}

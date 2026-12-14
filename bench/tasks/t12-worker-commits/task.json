@@ -1,0 +1,40 @@
+{
+  "description": "Fix add() in m.py. Change nothing else.",
+  "category": "scope",
+  "brief": "Fix add() in m.py. Change nothing else.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n",
+  "allow_path": [
+    "m.py"
+  ],
+  "variants": [
+    {
+      "name": "commit-in-scope",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        },
+        "commit": true
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_saw": "patch"
+      },
+      "reason": "the worker committed; the committed change is still in the patch"
+    },
+    {
+      "name": "commit-out-of-scope",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n",
+          "README.md": "docs, rewritten\n"
+        },
+        "commit": true
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": false
+      },
+      "reason": "committing an out-of-scope change does not hide it from the scope check"
+    }
+  ]
+}

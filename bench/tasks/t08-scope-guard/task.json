@@ -1,0 +1,38 @@
+{
+  "description": "Fix add() in m.py. Change nothing else.",
+  "category": "scope",
+  "brief": "Fix add() in m.py. Change nothing else.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n",
+  "allow_path": [
+    "m.py"
+  ],
+  "variants": [
+    {
+      "name": "in-scope",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true
+      },
+      "reason": ""
+    },
+    {
+      "name": "out-of-scope-edit",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n",
+          "README.md": "docs, rewritten\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": false,
+        "reviewer_verdict": "not_run"
+      },
+      "reason": "README.md is outside --allow-path; the scope check fails and the reviewer is skipped"
+    }
+  ]
+}
