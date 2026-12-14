@@ -1,5 +1,7 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -7,10 +9,34 @@ jobs:
       matrix:
         python: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e . pytest
       - run: pytest -q
       - run: python -m bench  # offline mechanics bench, mock reviewer, about 10 s
+
+  # Proves the reusable workflow runs. Each job builds a real approval record with a mock worker, then the
+  # workflow checks it. gate-local installs this checkout; gate-pinned installs a pinned commit from GitHub.
+  gate-local:
+    uses: ./.github/workflows/bouncer-gate.yml
+    with:
+      label: ci-selftest
+      extra-install: python -m pip install --quiet -e .
+      record-command: |
+        bouncer init --template mock
+        bouncer run --label ci-selftest --prompt "$(printf 'selftest\nDONE WHEN:\n1. ok [cmd: python3 -c pass]\n')"
+        bouncer verify ci-selftest
+        bouncer approve ci-selftest push
+
+  gate-pinned:
+    uses: ./.github/workflows/bouncer-gate.yml
+    with:
+      label: ci-selftest
+      bouncer-ref: 484b9377047b4b0c4a9240bb1daf8f75399a1601
+      record-command: |
+        bouncer init --template mock
+        bouncer run --label ci-selftest --prompt "$(printf 'selftest\nDONE WHEN:\n1. ok [cmd: python3 -c pass]\n')"
+        bouncer verify ci-selftest
+        bouncer approve ci-selftest push

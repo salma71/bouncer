@@ -331,7 +331,34 @@ bouncer hook install --label fix-login  # writes .git/hooks/pre-push; refuses to
 - Typical order: verify, commit, then approve, then push. Approving before you commit binds the approval to the old HEAD, so the commit invalidates it and you approve again. Every later change to HEAD or the working tree needs a fresh approval too.
 - The hook reads the label from `$BOUNCER_APPROVAL_LABEL`, or from the `--label` given at install time, or from `[gate] label` in `bouncer.toml`. With no label it blocks the push. It also blocks if `bouncer` is not on `PATH`. Re-running `hook install` is safe.
 - The "working tree" hash covers modified and untracked files that git does not ignore, excluding `.bouncer/`. Ignored files are not covered.
-- **Limits:** a local hook is a guardrail, not a security boundary. `git push --no-verify` skips it, and anyone with write access to your checkout can edit the hook or the task file. For something an author cannot skip, run `bouncer check-approval` in CI as well. Approvals made by an older bouncer have no commit binding and fail until re-approved.
+- **Limits:** a local hook is a guardrail, not a security boundary. `git push --no-verify` skips it, and anyone with write access to your checkout can edit the hook or the task file. The reusable CI workflow below can run the same check where the author cannot skip it, but only if you supply the approval record (see [Use it in CI](#use-it-in-ci)). Approvals made by an older bouncer have no commit binding and fail until re-approved.
+
+### Use it in CI
+
+`.github/workflows/bouncer-gate.yml` is a reusable workflow. **Read the limit first:** `bouncer approve` writes its record to `.bouncer/`, which is gitignored and local to the approver's machine, so a fresh CI checkout has no record and `check-approval` alone would only say "no task". The workflow therefore needs you to supply the record with `record-command` (for example, a command that downloads it from a store you trust). The record is bound to a commit and tree, so it cannot be committed into the commit it approves, and the job must check out the approved commit (`ref`).
+
+```yaml
+# .github/workflows/gate.yml in your repo
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  gate:
+    uses: salma71/bouncer/.github/workflows/bouncer-gate.yml@<full commit SHA of bouncer>
+    with:
+      label: my-task
+      action: push                       # push, merge or deploy
+      bouncer-ref: <full commit SHA of bouncer to install>   # a 40-character SHA; branches and tags are refused
+      ref: ${{ github.event.pull_request.head.sha }}         # check out the approved commit, not the merge commit
+      record-command: ./ci/fetch-approval.sh                 # you write this: put the record at .bouncer/tasks/my-task.json
+      # extra-install: pip install -r requirements.txt       # optional
+      # python-version: "3.12"                               # optional, default 3.12
+```
+
+- **What a pass proves:** a record exists for that label and action, the task was `done` when approved, and the record's HEAD and working-tree hash match the commit and clean tree CI checked out. The workflow only rewrites the record's `cwd` to the CI workspace.
+- **What it does not prove:** who made the record, or that the review was any good. Anyone who can write the record can forge it, so keep its source access-controlled. It is not authentication and not a replacement for branch protection. The local pre-push hook is a separate, weaker guardrail: `git push --no-verify` skips it.
+- It uses a read-only token, no secrets and no `pull_request_target`; third-party actions are pinned to commit SHAs and inputs reach the shell only as environment variables. `record-command` and `extra-install` run as shell commands in your job, so only pass commands you wrote. This repo's own CI calls the workflow twice (`gate-local`, `gate-pinned`) with a mock worker to show it runs; that proves the plumbing, not any real approval.
+- Not on PyPI yet, so installing is from a pinned git commit.
 
 **Who is who?** Your agent picks the worker and the effort from the menu in `bouncer.toml`. The routes there are plain rules, not an AI, and are only the fallback. The workers and the reviewer are whatever commands you configure, for example Claude Sonnet as the cheap worker, GPT-6 Luna (run through Codex) as the reviewer. The reviewer is a different worker when you configure one; with only one worker it reviews its own change. **Where do the skills fit?** `bouncer-brief` helps your agent turn what you said into a checkable brief, `bouncer` lets Claude run the whole flow, `bouncer-review` asks a different worker to review a diff. **Where are you?** Saying what you want, approving the ship, and deciding when a task keeps failing.
 
@@ -478,7 +505,7 @@ Rules: only skills **you** registered can be attached, so an agent picks from yo
 - **Not a framework or an agent.** No daemon, database or server. State is JSON files in `.bouncer/`. It is a CLI and skills.
 - **One AI means self-review.** With a single worker the review is weaker, and bouncer labels it. Checks and the human gate still apply.
 - **Not a sandbox.** Read-only relies on each worker's own flags. Read [SECURITY.md](SECURITY.md) before you point it at anything important. Treat `[cmd: ...]` checks as trusted input.
-- **The approval gate is a guardrail, not a security boundary.** `bouncer approve` needs a `done` task and binds the approval to the commit and working tree, and `bouncer check-approval` fails if either changed. The optional pre-push hook runs that check, but anyone can skip it with `git push --no-verify`, edit or delete `.git/hooks/pre-push` or `.bouncer/tasks/<label>.json`, or push from a machine without the hook. It does not cover ignored files, and `done` is not re-verified against a later commit. For a real boundary, run `bouncer check-approval` in CI or use server-side branch protection.
+- **The approval gate is a guardrail, not a security boundary.** `bouncer approve` needs a `done` task and binds the approval to the commit and working tree, and `bouncer check-approval` fails if either changed. The optional pre-push hook runs that check, but anyone can skip it with `git push --no-verify`, edit or delete `.git/hooks/pre-push` or `.bouncer/tasks/<label>.json`, or push from a machine without the hook. It does not cover ignored files, and `done` is not re-verified against a later commit. For a real boundary, use server-side branch protection; the [CI workflow](#use-it-in-ci) adds a consistency check but only if you supply the approval record, and a record can be forged by anyone who can write it.
 - **Costs are estimates** calculated from character counts and the `cost_per_1k_chars` rate in `bouncer.toml`. They are model-routing character-based estimates, not actual billing or invoices.
 - **Early.** Tested on small tasks with real Claude Code and Codex CLI workers. `--allow-path` guards which files a task may change, but multi-file `--write` runs with real workers are untested; the tests use mock workers.
 

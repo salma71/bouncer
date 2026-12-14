@@ -1,0 +1,154 @@
+name: bouncer-gate
+
+# A reusable workflow: call it from another repo with
+#   uses: salma71/bouncer/.github/workflows/bouncer-gate.yml@<full commit SHA>
+#
+# WHAT THIS CAN AND CANNOT VERIFY
+# `bouncer approve` writes its record to `.bouncer/tasks/<label>.json`, and `.bouncer/` is gitignored and
+# local to the machine where the human approved. A fresh CI checkout therefore has NO approval record, and
+# `bouncer check-approval` in it can only say "no task". This workflow does not pretend otherwise:
+#   * You must put the record in place yourself, with the `record-command` input (for example, a command
+#     that downloads it from an artifact or a store you trust) before the check runs.
+#   * The record is bound to a commit and a working tree. So it must be produced for the exact commit the CI
+#     job checks out, and it cannot be committed to that same commit (adding it would change HEAD).
+#     Pass `ref` so the job checks out the commit that was approved (for a pull request, the PR head SHA,
+#     not the default merge commit).
+#   * The record's `cwd` is a path from the approver's machine. This workflow rewrites it to the CI
+#     workspace so the check can read this checkout's git state. That is the only edit it makes.
+#   * What a pass proves: a record exists for this label and action, and it matches this commit and this
+#     (clean) working tree, and the task was `done` when approved. What it does NOT prove: who made the
+#     record, or that the review was any good. Anyone who can write the record can forge it. It is a
+#     consistency check, not authentication. Keep the record's source access-controlled.
+#   * It is not a replacement for branch protection, and the local pre-push hook (`git push --no-verify`
+#     skips it) is a separate, weaker guardrail.
+#
+# Least privilege: read-only token, no secrets, no pull_request_target. Third-party actions are pinned to
+# full commit SHAs. Inputs reach the shell only through environment variables, never by interpolation.
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: Task label to check (letters, digits, dot, underscore, hyphen; max 64).
+        required: true
+        type: string
+      action:
+        description: Gated action to check (push, merge or deploy).
+        required: false
+        type: string
+        default: push
+      python-version:
+        description: Python version for the job (bouncer needs 3.11 or newer).
+        required: false
+        type: string
+        default: "3.12"
+      bouncer-ref:
+        description: >-
+          Full 40-character commit SHA of bouncer to install from github.com/salma71/bouncer. Branches and
+          tags are refused because they can move. Leave empty only if `extra-install` installs bouncer.
+        required: false
+        type: string
+        default: ""
+      extra-install:
+        description: Optional shell command run after the install (for example, install bouncer from the checkout).
+        required: false
+        type: string
+        default: ""
+      record-command:
+        description: >-
+          Optional shell command that puts the approval record at $BOUNCER_HOME/tasks/<label>.json.
+          It runs in the workspace, so write only under .bouncer/ or the check will see a dirty tree.
+        required: false
+        type: string
+        default: ""
+      ref:
+        description: Git ref or SHA to check out (for a pull request, the head SHA). Empty uses the default.
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BOUNCER_HOME: ${{ github.workspace }}/.bouncer
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Validate inputs
+        shell: bash
+        env:
+          LABEL: ${{ inputs.label }}
+          ACTION: ${{ inputs.action }}
+          BOUNCER_REF: ${{ inputs.bouncer-ref }}
+          EXTRA_INSTALL: ${{ inputs.extra-install }}
+        run: |
+          set -eu
+          if [[ ! "$LABEL" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "::error::label must be letters, digits, '.', '_' or '-' (max 64)"; exit 1
+          fi
+          case "$ACTION" in push|merge|deploy) ;; *) echo "::error::action must be push, merge or deploy"; exit 1 ;; esac
+          if [ -n "$BOUNCER_REF" ]; then
+            if [[ ! "$BOUNCER_REF" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::bouncer-ref must be a full 40-character commit SHA, not a branch or tag"; exit 1
+            fi
+          elif [ -z "$EXTRA_INSTALL" ]; then
+            echo "::error::give bouncer-ref (a pinned commit SHA) or an extra-install that installs bouncer"; exit 1
+          fi
+
+      - name: Install bouncer from the pinned commit
+        if: ${{ inputs.bouncer-ref != '' }}
+        env:
+          BOUNCER_REF: ${{ inputs.bouncer-ref }}
+        run: |
+          set -eu
+          python -m pip install --quiet "git+https://github.com/salma71/bouncer.git@${BOUNCER_REF}"
+
+      - name: Extra install
+        if: ${{ inputs.extra-install != '' }}
+        env:
+          EXTRA_INSTALL: ${{ inputs.extra-install }}
+        run: bash -eu -c "$EXTRA_INSTALL"
+
+      - name: Put the approval record in place
+        if: ${{ inputs.record-command != '' }}
+        env:
+          RECORD_COMMAND: ${{ inputs.record-command }}
+        run: bash -eu -c "$RECORD_COMMAND"
+
+      - name: Point the record at this checkout
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -eu
+          python - <<'PY'
+          import json, os, pathlib
+          p = pathlib.Path(os.environ["BOUNCER_HOME"]) / "tasks" / f"{os.environ['LABEL']}.json"
+          if not p.is_file():
+              print(f"no approval record at {p}; the check below will report it")
+          else:
+              t = json.loads(p.read_text())
+              t["cwd"] = os.environ["GITHUB_WORKSPACE"]  # the approver's path means nothing here
+              p.write_text(json.dumps(t, indent=2) + "\n")
+          PY
+
+      - name: Check approval
+        env:
+          LABEL: ${{ inputs.label }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -eu
+          bouncer --version
+          bouncer check-approval "$LABEL" "$ACTION"
