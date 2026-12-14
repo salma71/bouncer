@@ -109,6 +109,7 @@ proof-casing: <span class="fail">blocked</span>
   <section id="how">
     <h2>How it works</h2>
     <p class="lead">You describe the work. Your agent picks the cheapest capable worker. Commands, not vibes, decide what "done" means.</p>
+    <img class="shot" src="docs/assets/hero.gif" alt="You say what you want. Your agent picks a worker and its effort, commands check the result, a different agent reviews it. Blocked work is fixed and checked again, up to 3 rounds, then a human decides. Approval and task status are tracked separately." loading="lazy" style="margin-bottom:20px">
     <div class="grid">
       <div class="card"><div class="num">1</div><h3>Route</h3><p>The cheapest worker and lowest effort that fits, with a one-line reason.</p></div>
       <div class="card"><div class="num">2</div><h3>Check</h3><p>Every <code>DONE WHEN:</code> line ending in <code>[cmd: …]</code> is run by bouncer itself.</p></div>
