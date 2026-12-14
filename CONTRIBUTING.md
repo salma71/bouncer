@@ -12,6 +12,9 @@ pytest
 - New worker presets go in `examples/` or the commented block in `src/bouncer/bouncer.example.toml`, with the exact CLI version you tested.
 - Please don't add a server, a database or a framework. The point is that bouncer stays small.
 
+## Workflows
+`.github/workflows/bouncer-gate.yml` is reusable; `ci.yml` calls it in `gate-local` and `gate-pinned`. Pin every `uses:` to a full commit SHA (look it up with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`, never guess), keep `permissions: contents: read`, and pass inputs to shell through `env:`, never `${{ }}` inside `run:`. `tests/test_ci_workflow.py` checks those rules and runs the workflow's shell steps locally; `actionlint .github/workflows/*.yml` is worth running too. If you change the pinned `bouncer-ref` in `ci.yml`, use a commit that has `approve` and `check-approval`.
+
 ## Adding a bench task
 `bench/` is an offline test of bouncer's mechanics with a **mock** reviewer; see [bench/README.md](bench/README.md).
 1. Make `bench/tasks/<tNN-name>/repo/` with the starting files, including a visible test such as `test_m.py` run by a `[cmd: python3 test_m.py]` check. Keep it to a few lines, standard library only.
