@@ -523,6 +523,26 @@ Rules: only skills **you** registered can be attached, so an agent picks from yo
 
 ---
 
+## Does it actually catch things?
+
+Not measured yet. [`bench/real/`](bench/real/README.md) is an **opt-in** harness (not run in CI, standard library only) that you run with your own CLIs and keys. It takes 16 tiny tasks (by default the worker's change is a scripted patch, so every reviewer sees the same work; `--mode live` lets your worker do it) and has a **different** reviewer, plus a fresh same-model session for comparison, judge work whose `[cmd:]` checks all pass, even though half of it is subtly wrong (a hardcoded test value, a deleted test, an off-by-one, an added secret, an edit outside scope). The other half is correct, to count false alarms. Ground truth comes from a hidden oracle per task, never from a model.
+
+```bash
+python -m bench.real --dry-run   # offline, mock reviewers: proves the harness works, says nothing about models
+python -m bench.real             # real run: needs your bouncer.real.toml, spends money
+```
+
+Results go in this table once someone runs it. Until then it is empty on purpose.
+
+| arm | reviewer (CLI version, model) | planted-flaw tasks caught | false alarms on correct tasks | est. cost | date |
+|---|---|---|---|---|---|
+| independent | _not run yet_ | _/8 | _/8 | _ | _ |
+| self (same model, fresh session) | _not run yet_ | _/8 | _/8 | _ | _ |
+
+n=16 tasks, small sample, not a benchmark: one verdict moves a rate by about 12 points on the flaw tasks. The tasks were written by the tool's author, are tiny, and a different set of tasks or model settings could flip the picture.
+
+---
+
 ## Roadmap
 
 **Before the first public release**
