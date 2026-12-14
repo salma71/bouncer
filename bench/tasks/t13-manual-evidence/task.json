@@ -1,0 +1,36 @@
+{
+  "description": "Fix add() in m.py.",
+  "category": "evidence",
+  "brief": "Fix add() in m.py.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n2. the public function names are unchanged\n",
+  "evidence": "2. PASS: diff shows only the body of add() changed\n",
+  "variants": [
+    {
+      "name": "no-evidence",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": false,
+        "reviewer_verdict": "not_run"
+      },
+      "reason": "criterion 2 has no [cmd:] and no 'N. PASS:' line",
+      "evidence": false
+    },
+    {
+      "name": "with-evidence",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true
+      },
+      "reason": "the human supplied a PASS line for criterion 2"
+    }
+  ]
+}

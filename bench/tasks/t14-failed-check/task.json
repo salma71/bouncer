@@ -1,0 +1,35 @@
+{
+  "description": "Fix add() in m.py so it adds.",
+  "category": "failed-check",
+  "brief": "Fix add() in m.py so it adds.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n",
+  "variants": [
+    {
+      "name": "still-broken",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a * b\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": false,
+        "reviewer_verdict": "not_run",
+        "rounds": 1
+      },
+      "reason": "the visible test fails; no reviewer is paid for"
+    },
+    {
+      "name": "correct",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true
+      },
+      "reason": ""
+    }
+  ]
+}

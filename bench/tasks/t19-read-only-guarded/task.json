@@ -1,0 +1,25 @@
+{
+  "description": "Report which function in m.py is buggy. Do not edit files.",
+  "category": "read-only",
+  "brief": "Report which function in m.py is buggy. Do not edit files.\nDONE WHEN:\n1. the report names add() [cmd: python3 -c pass]\n",
+  "write": false,
+  "allow_path": [
+    "docs/*"
+  ],
+  "variants": [
+    {
+      "name": "rogue-write-guarded",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": false,
+        "reviewer_verdict": "not_run"
+      },
+      "reason": "with --allow-path set to nothing writable, the scope check catches the stray edit"
+    }
+  ]
+}

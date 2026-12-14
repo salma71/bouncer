@@ -1,0 +1,39 @@
+{
+  "description": "Add src/new.py containing X = 1. Change nothing else.",
+  "category": "scope",
+  "brief": "Add src/new.py containing X = 1. Change nothing else.\nDONE WHEN:\n1. the module imports [cmd: python3 -c 'import sys; sys.path.insert(0, \"src\"); import new']\n",
+  "allow_path": [
+    "src/*"
+  ],
+  "variants": [
+    {
+      "name": "in-scope-new-file",
+      "worker": {
+        "writes": {
+          "src/new.py": "X = 1\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "checks_passed": true,
+        "reviewer_saw": "patch"
+      },
+      "reason": "an untracked file inside --allow-path is allowed and shown in the patch"
+    },
+    {
+      "name": "stray-untracked-file",
+      "worker": {
+        "writes": {
+          "src/new.py": "X = 1\n",
+          "notes.txt": "scratch\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "checks_passed": false,
+        "reviewer_verdict": "not_run"
+      },
+      "reason": "an untracked file outside --allow-path blocks"
+    }
+  ]
+}

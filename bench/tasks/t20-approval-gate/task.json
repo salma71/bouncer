@@ -1,0 +1,140 @@
+{
+  "description": "Fix add() in m.py so it adds.",
+  "category": "gate",
+  "brief": "Fix add() in m.py so it adds.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n",
+  "variants": [
+    {
+      "name": "approve-then-check",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "gate": [
+          "approve:ok",
+          "check:approved"
+        ]
+      },
+      "reason": "unchanged since approval",
+      "gate": [
+        {
+          "op": "approve"
+        },
+        {
+          "op": "check"
+        }
+      ]
+    },
+    {
+      "name": "edit-after-approval",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "gate": [
+          "approve:ok",
+          "check:not-approved"
+        ]
+      },
+      "reason": "a tracked edit after approval invalidates it",
+      "gate": [
+        {
+          "op": "approve"
+        },
+        {
+          "op": "write",
+          "path": "m.py",
+          "text": "def add(a, b):\n    return b + a\n"
+        },
+        {
+          "op": "check"
+        }
+      ]
+    },
+    {
+      "name": "untracked-file-after-approval",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "gate": [
+          "approve:ok",
+          "check:not-approved"
+        ]
+      },
+      "reason": "a new untracked file invalidates it",
+      "gate": [
+        {
+          "op": "approve"
+        },
+        {
+          "op": "write",
+          "path": "extra.txt",
+          "text": "x\n"
+        },
+        {
+          "op": "check"
+        }
+      ]
+    },
+    {
+      "name": "commit-after-approval",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a + b\n"
+        }
+      },
+      "expected": {
+        "status": "done",
+        "gate": [
+          "approve:ok",
+          "check:not-approved"
+        ]
+      },
+      "reason": "a new commit moves HEAD",
+      "gate": [
+        {
+          "op": "approve"
+        },
+        {
+          "op": "commit"
+        },
+        {
+          "op": "check"
+        }
+      ]
+    },
+    {
+      "name": "approve-blocked-task",
+      "worker": {
+        "writes": {
+          "m.py": "def add(a, b):\n    return a * b\n"
+        }
+      },
+      "expected": {
+        "status": "blocked",
+        "gate": [
+          "approve:refused",
+          "check:not-approved"
+        ]
+      },
+      "reason": "only a done task can be approved",
+      "gate": [
+        {
+          "op": "approve"
+        },
+        {
+          "op": "check"
+        }
+      ]
+    }
+  ]
+}
