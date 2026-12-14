@@ -59,7 +59,7 @@ def test_patch_for_write_task_is_in_reviewer_prompt(env):
     Path("pre.txt").unlink()                          # deletion
     assert run("verify", "p1") == 0
     text = seen()
-    assert MARK in text and "trusted evidence" in text
+    assert MARK in text and "<<<BEGIN PATCH>>>" in text and "<<<END PATCH>>>" in text
     assert "-old line" in text and "+new line" in text
     assert "+x = 1" in text and "fresh.py" in text
     assert "-pre" in text and "pre.txt" in text
@@ -120,3 +120,12 @@ def test_bad_limit_falls_back_to_default(env):
     assert cli.patch_limit({"review": {"max_patch_chars": 0}}) == cli.PATCH_LIMIT
     assert cli.patch_limit({"review": {"max_patch_chars": "9"}}) == cli.PATCH_LIMIT
     assert cli.patch_limit({}) == cli.PATCH_LIMIT
+
+
+def test_write_task_without_snapshot_says_so(env):
+    run("run", "--label", "p8", "--type", "edit", "--write", "--prompt", OK)
+    t = cli.load_task("p8")
+    t.pop("snapshot")  # a task saved by an older bouncer
+    cli.save_task(t)
+    run("verify", "p8")
+    assert "patch unavailable: this task has no run-start snapshot" in seen()

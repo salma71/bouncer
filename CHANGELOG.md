@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 ### Added
 - [2026-12-14] - [Feat] - The reviewer prompt for `--write` tasks now includes the actual patch since the run-start snapshot (tracked, untracked, deleted and committed changes; `.bouncer/` excluded), capped at `[review] max_patch_chars` (default 20000) with a truncation marker. Read-only tasks get no patch. README updated.
+- [2026-12-14] - [Fix] - Reviewer patch is wrapped in `<<<BEGIN PATCH>>>`/`<<<END PATCH>>>` markers and described as worker-authored data; write tasks saved before this change now say the patch is unavailable instead of silently omitting it; `max_patch_chars` added to the example configs; README warns that untracked, non-ignored files are sent to the reviewer.
 - [2026-12-14] - [Feat] - Added the architecture animation (`docs/assets/hero.gif`) to the landing page's "How it works" section.
 - [2026-12-14] - [Feat] - Added a single-file landing page `index.html` for GitHub Pages at https://salma71.github.io/bouncer/ (no build step, no external requests, no tracking), with the seeded-defect proof clearly labelled, install steps, and the honest limits.
 
