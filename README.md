@@ -50,7 +50,7 @@ $ pytest test_headers.py
 Without Bouncer, an agent grading its own homework sees all green checks, calls the task "done", and opens a PR with a subtle mutation bug.
 
 ### What Bouncer does (The Recorded Real Reviewer Session)
-Bouncer runs the automated checks first, records their output, and passes the task brief and check results to a fresh, independent reviewer session (`claude-sonnet-5-5-reviewer` configured with an Opus advisor). The reviewer runs read-only inside the working directory, allowing it to inspect the checkout, file contents, and diffs directly (Bouncer passes the brief and check status; it does not inline or attach diffs to stdin automatically).
+Bouncer runs the automated checks first, records their output, and passes the task brief and check results to a fresh, independent reviewer session (`claude-sonnet-5-5-reviewer` configured with an Opus advisor). The reviewer runs read-only inside the working directory, allowing it to inspect the checkout and file contents directly. For `--write` tasks, current Bouncer also puts the actual patch (changes since the run started, capped in size) in the reviewer's prompt. The recorded session below predates that, so its reviewer read the files itself.
 
 *(Excerpt from recorded verification output; item 1 is complete, items 4–6 of that verdict are omitted. Full unabridged record in [`docs/assets/launch_proof_transcript.txt`](docs/assets/launch_proof_transcript.txt))*:
 
@@ -315,7 +315,7 @@ bouncer run --label typo --worker claude-sonnet-5-5 --effort low \
 1. **Route.** Your agent picks the worker and effort (`--worker`, `--effort`, `--why`). If it doesn't, `bouncer.toml` maps `--type` and `--complexity` to a worker **and an effort**, and the first matching route wins.
 2. **Run.** The worker gets your brief on stdin and prints a report. It's read-only unless you pass `--write`.
 3. **Check.** Each numbered `DONE WHEN:` line that ends in `[cmd: ...]` is run by bouncer itself. Judgment calls need a `N. PASS: <evidence>` line from you.
-4. **Review.** A *different* worker reads the task, the report and bouncer's check results. It must open with `VERDICT: PASS`.
+4. **Review.** A *different* worker reads the task, the report and bouncer's check results. For `--write` tasks it also gets the actual patch: what changed since the run started, built by bouncer from git and capped at 20,000 characters (`max_patch_chars` under `[review]`), with a visible truncation marker if it is cut. Read-only tasks get no patch. A pre-existing uncommitted edit to a file the task touched again can appear in the patch. Untracked files that are not git-ignored (for example a stray `.env.local`) are included in the patch, so they are sent to the reviewer model: ignore secrets files in `.gitignore`. It must open with `VERDICT: PASS`.
 5. **Blocked? It stays open.** A failed check or review leaves the task `blocked` and in `bouncer status --open`. Fix the work (re-run it with `bouncer run --force`, or edit it yourself), then run `bouncer verify` again.
 6. **Three strikes, then a human.** After 3 failed rounds (`max_rounds` in `[review]`) the task becomes `needs-human`. bouncer stops looping. You look at it and run `bouncer reopen <label>` to give it another 3.
 7. **Gate.** `bouncer approve <label> push` records human sign-off. Bouncer records approval and task status separately; deployment scripts or CI workflows check `bouncer check-approval` before pushing or deploying.

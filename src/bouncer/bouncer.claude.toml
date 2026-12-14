@@ -51,6 +51,7 @@ effort = "low"      # budget first. The agent raises it only when the task needs
 reviewer = "claude-sonnet-5-5-reviewer"
 effort = "medium"
 max_rounds = 3
+# max_patch_chars = 20000   # patch size shown to the reviewer for --write tasks (cut with a marker)
 # require_independent = true   # refuse to run with only one worker (no self-review)
 
 # Optional: enable one tool-disabled Opus consultation on a verified reasoning stall.
