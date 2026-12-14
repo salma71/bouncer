@@ -173,7 +173,7 @@ def test_hook_install_writes_executable_hook(env):
     assert os.access(h, os.X_OK)
     text = h.read_text()
     assert cli.HOOK_MARK in text and "check-approval" in text and "BOUNCER_APPROVAL_LABEL" in text
-    assert "--no-verify" in text and "/Users/" not in text
+    assert "--no-verify" in text and os.path.expanduser("~") not in text  # no machine-specific paths baked in
 
 
 def test_hook_install_is_idempotent(env, capsys):
