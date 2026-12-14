@@ -3,6 +3,8 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Fixed
+- [2026-12-14] - [Fix] - `--allow-path` now catches deleting a tracked file that was clean at run start (`scope_result` compared hashes only, and a deleted file's hash equals an absent one; it now also compares presence, as `task_patch` does). Bench task `t10-scope-deleted-file` is a normal passing row (its `XFAIL` marker is removed) and two regression tests were added.
 ### Added
 - [2026-12-14] - [Feat] - Added `examples/demo/run_story.sh`, an offline demo that plays the bouncer story in a throwaway git repo with a scripted mock worker and mock reviewer: checks pass, the reviewer blocks a sneaky patch, a second attempt is approved, `approve` binds HEAD and tree, and `check-approval` fails after an edit or a moved HEAD. It demonstrates the flow, not real review quality or CI enforcement. Added `tests/test_demo_story.py`.
 - [2026-12-14] - [Feat] - Added the reusable GitHub Actions workflow `.github/workflows/bouncer-gate.yml` (`workflow_call`: label, action, python-version, pinned `bouncer-ref`, `extra-install`, `record-command`, `ref`). It installs bouncer from a full commit SHA and runs `bouncer check-approval`; because approval records are local and gitignored, the caller must supply the record, and a pass proves consistency with the checked-out commit and tree, not who approved. Read-only token, no secrets, no `pull_request_target`, actions pinned to SHAs, inputs passed as env. `ci.yml` pins its actions to SHAs and calls the workflow in two self-test jobs. Added `tests/test_ci_workflow.py`, a README "Use it in CI" section, and SECURITY.md and CONTRIBUTING.md notes.

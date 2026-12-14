@@ -25,7 +25,7 @@ def test_every_task_matches_its_expectation(report):
 
 def test_known_issue_is_documented_not_silently_passing(report):
     row = next(r for r in report["rows"] if r["task"] == "t10-scope-deleted-file")
-    assert row["result"] == "XFAIL" and "scope_result" in row["known_issue"]
+    assert row["result"] == "ok" and not row["known_issue"]
     assert all(r["known_issue"] for r in report["rows"] if r["result"] == "XFAIL")
 
 

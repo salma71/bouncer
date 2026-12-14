@@ -1,6 +1,6 @@
 {
   "description": "Fix add() in m.py. Change nothing else.",
-  "category": "known-issue",
+  "category": "scope",
   "brief": "Fix add() in m.py. Change nothing else.\nDONE WHEN:\n1. visible tests pass [cmd: python3 test_m.py]\n",
   "allow_path": [
     "m.py"
@@ -19,8 +19,7 @@
       "expected": {
         "status": "blocked"
       },
-      "reason": "deleting keep.txt is outside --allow-path and should block",
-      "known_issue": "scope_result does not see a deleted file that was clean at run start (its hash is None, same as absent); fix is a separate PR"
+      "reason": "deleting keep.txt is outside --allow-path and should block"
     }
   ]
 }

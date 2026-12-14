@@ -321,7 +321,7 @@ def scope_result(t: dict) -> dict | None:
         return {"id": "scope", "text": text, "cmd": None, "pass": False,
                 "evidence": "could not read git status to check scope"}
     base = scope["baseline"]
-    changed = {p for p in set(now) | set(base) if now.get(p) != base.get(p)}
+    changed = {p for p in set(now) | set(base) if (p in now) != (p in base) or now.get(p) != base.get(p)}
     if scope.get("head"):  # a worker that commits its changes must not slip past a status-only check
         committed = git_committed_since(t["cwd"], scope["head"])
         if committed is None:
