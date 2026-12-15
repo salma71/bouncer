@@ -141,7 +141,10 @@ def test_env_helper_restores_bouncer_home(monkeypatch):
     assert "BOUNCER_HOME" not in os.environ
 
 
-def test_readme_table_is_an_honest_placeholder():
+def test_readme_results_state_their_limits():
     text = (ROOT / "README.md").read_text()
-    sec = text.split("## Does it actually catch things?", 1)[1].split("## Roadmap", 1)[0]
-    assert "_not run yet_" in sec and "small sample, not a benchmark" in sec
+    sec = text.split("## Does it actually catch things?", 1)[1].split("\n---\n", 1)[0]
+    # real numbers are in, so the caveats must travel with them
+    assert "_not run yet_" not in sec
+    assert "small sample, not a benchmark" in sec
+    assert "does **not** show" in sec

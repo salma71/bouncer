@@ -548,21 +548,23 @@ Rules: only skills **you** registered can be attached, so an agent picks from yo
 
 ## Does it actually catch things?
 
-Not measured yet. [`bench/real/`](bench/real/README.md) is an **opt-in** harness (not run in CI, standard library only) that you run with your own CLIs and keys. It takes 16 tiny tasks (by default the worker's change is a scripted patch, so every reviewer sees the same work; `--mode live` lets your worker do it) and has a **different** reviewer, plus a fresh same-model session for comparison, judge work whose `[cmd:]` checks all pass, even though half of it is subtly wrong (a hardcoded test value, a deleted test, an off-by-one, an added secret, an edit outside scope). The other half is correct, to count false alarms. Ground truth comes from a hidden oracle per task, never from a model.
+Measured once, on a small set. [`bench/real/`](bench/real/README.md) is an **opt-in** harness (not run in CI, standard library only) that you run with your own CLIs and keys. It takes 16 tiny tasks (by default the worker's change is a scripted patch, so every reviewer sees the same work; `--mode live` lets your worker do it) and has a **different** reviewer, plus a fresh same-model session for comparison, judge work whose `[cmd:]` checks all pass, even though half of it is subtly wrong (a hardcoded test value, a deleted test, an off-by-one, an added secret, an edit outside scope). The other half is correct, to count false alarms. Ground truth comes from a hidden oracle per task, never from a model.
 
 ```bash
 python -m bench.real --dry-run   # offline, mock reviewers: proves the harness works, says nothing about models
 python -m bench.real             # real run: needs your bouncer.real.toml, spends money
 ```
 
-Results go in this table once someone runs it. Until then it is empty on purpose.
+**Result of the first full run (2026-12-15, planted mode, n=16):** both reviewers caught all 8 planted flaws and raised 0 false alarms on the 8 correct changes, at roughly 1 to 1.5 US cents and 9 to 12 seconds per review (estimates from `cost_per_1k_chars`, not a bill). In every one of those 16 cases the worker's own `[cmd:]` checks had already passed, so the reviewer was the only thing standing between the flaw and a merge.
 
-| arm | reviewer (CLI version, model) | planted-flaw tasks caught | false alarms on correct tasks | est. cost | date |
+| arm | reviewer (CLI version, model) | planted-flaw tasks caught | false alarms on correct tasks | est. cost (16 reviews) | review time |
 |---|---|---|---|---|---|
-| independent | _not run yet_ | _/8 | _/8 | _ | _ |
-| self (same model, fresh session) | _not run yet_ | _/8 | _/8 | _ | _ |
+| independent | `codex-cli 0.166.0`, `gpt-6.2-sol` | 8/8 | 0/8 | $0.243 | 186 s |
+| self (same model, fresh session) | `claude 2.1.332`, `claude-sonnet-5-5` | 8/8 | 0/8 | $0.145 | 147 s |
 
-n=16 tasks, small sample, not a benchmark: one verdict moves a rate by about 12 points on the flaw tasks. The tasks were written by the tool's author, are tiny, and a different set of tasks or model settings could flip the picture.
+What this does **not** show: that a different vendor beats a fresh same-model session. Both caught everything, so on these tasks the cheaper self-review did as well (a ceiling effect: the flaws are small and obvious to a careful read). Planted mode also says nothing about how often a real worker produces such flaws. Per-task rows: `python -m bench.real` writes them to `bench/real/results/latest.md`.
+
+n=16 tasks, one run, small sample, not a benchmark: one verdict moves a rate by about 12 points on the flaw tasks. The tasks were written by the tool's author, are tiny, and a different set of tasks or model settings could flip the picture.
 
 ---
 

@@ -56,6 +56,14 @@ pre{margin:0;background:#07090d;border:1px solid var(--line);border-radius:12px;
 .copy:hover{color:var(--text)}
 .limits{border-left:3px solid var(--amber);background:rgba(242,204,96,.06);padding:14px 18px;border-radius:0 12px 12px 0;color:var(--mute);font-size:15px}
 .limits strong{color:var(--amber)}
+.result{border:1px solid rgba(63,185,80,.45);background:rgba(63,185,80,.06);border-radius:14px;padding:22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px;margin:18px 0}
+.stat b{display:block;font-size:clamp(28px,5vw,40px);color:var(--green);line-height:1.1}
+.stat span{color:var(--mute);font-size:14px}
+table.res{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+table.res th,table.res td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+table.res th{color:var(--mute);font-weight:600}
+.table-scroll{overflow-x:auto}
 footer{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--mute);font-size:14px;text-align:center}
 </style>
 </head>
@@ -101,6 +109,25 @@ proof-casing: <span class="fail">blocked</span>
     <p class="note">The casing bug was seeded on purpose for the demo, and the review is a recorded real session, one run, not a benchmark. Re-run the offline version yourself with <code>./examples/demo/run_proof.sh --mock</code> (the mock reviewer is a simple check, not a model).</p>
   </section>
 
+  <section id="results">
+    <h2>Does it actually catch things?</h2>
+    <p class="lead">16 small tasks where the worker's own checks all pass, half of them subtly wrong. A reviewer that never saw the author's context judged each one.</p>
+    <div class="result">
+      <div class="stats">
+        <div class="stat"><b>8 / 8</b><span>planted flaws caught</span></div>
+        <div class="stat"><b>0 / 8</b><span>false alarms on correct work</span></div>
+        <div class="stat"><b>~1.5&cent;</b><span>estimated per review</span></div>
+        <div class="stat"><b>~12 s</b><span>per review</span></div>
+      </div>
+      <div class="table-scroll"><table class="res">
+        <tr><th>arm</th><th>reviewer</th><th>caught</th><th>false alarms</th><th>est. cost (16)</th></tr>
+        <tr><td>independent</td><td>codex-cli 0.166.0, gpt-6.2-sol</td><td>8/8</td><td>0/8</td><td>$0.243</td></tr>
+        <tr><td>same model, fresh session</td><td>claude 2.1.332, claude-sonnet-5-5</td><td>8/8</td><td>0/8</td><td>$0.145</td></tr>
+      </table></div>
+      <p class="note">n=16, one run, planted flaws in tiny tasks written by the tool's author: a small sample, not a benchmark. Both reviewers caught everything, so this does not show a different vendor beating a fresh same-model session; it shows the review step is cheap and caught what the checks missed here. Costs are estimates from character counts, not a bill. Reproduce with <code>python -m bench.real</code> (opt-in, needs your own CLIs and keys).</p>
+    </div>
+  </section>
+
   <section>
     <img class="shot" src="docs/assets/terminal.gif" alt="Terminal: one task passes review and is marked done, another is blocked by the reviewer, fixed, and passes." loading="lazy">
     <p class="note">Real output from the offline demo with free mock workers: blocked, fixed, then done.</p>
@@ -136,7 +163,7 @@ python -m pip install -e . pytest
   </section>
 
   <section>
-    <div class="limits"><strong>Honest limits.</strong> The approval gate is a guardrail, not a security boundary: <code>bouncer approve</code> needs a <code>done</code> task and binds to the commit and working tree, and <code>bouncer check-approval</code> (or the optional pre-push hook) fails if either changed, but <code>git push --no-verify</code> bypasses the hook. Cost figures are estimates from character counts. Real-worker testing on large multi-file tasks is still on the roadmap. <code>bench/</code> is an offline test of bouncer's mechanics with a mock reviewer, not a measure of any model's review quality.</div>
+    <div class="limits"><strong>Honest limits.</strong> The approval gate is a guardrail, not a security boundary: <code>bouncer approve</code> needs a <code>done</code> task and binds to the commit and working tree, and <code>bouncer check-approval</code> (or the optional pre-push hook) fails if either changed, but <code>git push --no-verify</code> bypasses the hook. Cost figures are estimates from character counts. Real-worker testing on large multi-file tasks is still on the roadmap. <code>bench/</code> is an offline test of bouncer's mechanics with a mock reviewer, not a measure of any model's review quality; the results above come from <code>bench/real/</code>, one small run.</div>
   </section>
 
   <footer>
