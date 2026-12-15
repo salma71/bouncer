@@ -103,6 +103,37 @@ def test_dry_run_covers_the_hard_tier_and_the_extra_arm(dry):
     assert "**easy tier** (16 tasks)" in md and "**hard tier** (20 tasks)" in md and "**all tiers** (36 tasks)" in md
 
 
+def test_escalation_view_is_computed_from_rows_and_labelled(dry):
+    rep, out = dry
+    esc = rep["escalation"]
+    (v,) = esc["views"]
+    rows = {(r["arm"], r["task"]): r for r in rep["rows"]}
+    gained = [t for (arm, t), r in rows.items() if arm == "extra:mock-medium" and r["outcome"] == "caught"
+              and rows[("self", t)]["outcome"] == "missed"]
+    assert v["arm"] == "extra:mock-medium" and v["base_arm"] == "self" and v["paired_tasks"] == 36
+    assert sorted(g["task"] for g in v["caught_by_extra_missed_by_base"]) == sorted(gained)
+    assert v["extra_catches"] == len(gained) > 0
+    assert v["additional_false_alarms"] == v["extra_false_alarms"] - v["base_false_alarms"]
+    assert v["additional_est_cost_usd"] is None  # mock reviewers have no cost rate: never invented
+    assert "cannot tell whether an advisor was consulted" in esc["note"]
+    md = out.with_suffix(".md").read_text()
+    assert "**Escalation view**" in md and "measures what each ARM does" in md and "mock" in md
+
+
+def test_escalation_cost_and_missing_base():
+    arms = [{"arm": "self", "skipped": None}, {"arm": "extra:x", "skipped": None}]
+    mk = lambda arm, task, outcome, cost: {"arm": arm, "task": task, "tier": "hard", "outcome": outcome,  # noqa: E731
+                                           "review_cost_usd": cost}
+    rows = [mk("self", "a", "missed", 0.01), mk("extra:x", "a", "caught", 0.05),
+            mk("self", "b", "correct-pass", 0.01), mk("extra:x", "b", "false-alarm", 0.05),
+            mk("self", "c", "reviewer-error", 0.01), mk("extra:x", "c", "caught", 0.05)]
+    (v,) = harness.escalation(rows, arms)["views"]
+    assert v["paired_tasks"] == 2 and v["extra_catches"] == 1 and v["additional_false_alarms"] == 1
+    assert v["additional_est_cost_usd"] == 0.08  # only paired tasks count
+    assert harness.escalation(rows, [{"arm": "self", "skipped": "x"}, arms[1]]) is None
+    assert harness.escalation(rows, arms[:1]) is None
+
+
 def test_tier_flag_selects_tasks(tmp_path):
     out = tmp_path / "h.json"
     assert harness.main(["--dry-run", "--tier", "hard", "--out", str(out)]) == 0

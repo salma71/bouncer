@@ -60,6 +60,10 @@ For every task the same finished work is verified through bouncer's real `run` +
 
 If an arm's CLI is not installed the arm is **skipped and the report says so**. If every arm is skipped, nothing runs and the exit code is 2. Rows come only from real `verify` runs; nothing is filled in.
 
+### Escalation view
+
+When there is a `self` arm and at least one `extra:` arm, the report adds (Markdown and JSON `escalation`) a comparison of each extra arm against `self`: the planted-flaw tasks that `self` missed and the extra arm caught, the extra false alarms, and the extra estimated cost, so it can read "this arm caught N more flaws for $X more, with M more false alarms". It is computed only from real rows, over tasks both arms actually reviewed, and the cost difference is `n/a` if either arm has no cost rate. The harness sees only each arm's final verdict and cannot tell whether an advisor was consulted, so this measures the arm, not an automatic escalation. With a handful of tasks, one flipped verdict changes it.
+
 ## Run it
 
 ```bash

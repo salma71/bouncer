@@ -309,6 +309,57 @@ def summarize(rows: list[dict], arms: list[dict]) -> list[dict]:
     return out
 
 
+ESCALATION_NOTE = ("The harness sees only the final verdict of each arm. It cannot tell whether an advisor was "
+                   "consulted, so this measures what each ARM does on the same work, not an automatic escalation. "
+                   "Base arm: self. Only tasks both arms actually reviewed (a PASS or FAIL verdict) are paired.")
+
+
+def escalation(rows: list[dict], arms: list[dict]) -> dict | None:
+    """Per extra arm, versus the base (`self`) arm: planted-flaw tasks the base missed and the extra arm caught,
+    and the extra false alarms and estimated cost. Computed only from rows; None when there is nothing to compare."""
+    base = next((a for a in arms if a["arm"] == "self" and not a["skipped"]), None)
+    extras = [a for a in arms if a["arm"].startswith("extra:") and not a["skipped"]]
+    if not base or not extras:
+        return None
+    ok = ("caught", "missed", "false-alarm", "correct-pass")
+    by = {(r["arm"], r["task"]): r for r in rows if r["outcome"] in ok}
+    views = []
+    for x in extras:
+        paired = [t for (arm, t) in by if arm == x["arm"] and ("self", t) in by]
+        b = lambda t: by[("self", t)]  # noqa: E731
+        e = lambda t: by[(x["arm"], t)]  # noqa: E731
+        gained = [{"task": t, "tier": e(t)["tier"]} for t in paired
+                  if b(t)["outcome"] == "missed" and e(t)["outcome"] == "caught"]
+        lost = [t for t in paired if b(t)["outcome"] == "caught" and e(t)["outcome"] == "missed"]
+        fa = lambda arm: sum(1 for t in paired if by[(arm, t)]["outcome"] == "false-alarm")  # noqa: E731
+        costs = [(b(t).get("review_cost_usd"), e(t).get("review_cost_usd")) for t in paired]
+        known = all(c0 is not None and c1 is not None for c0, c1 in costs) and bool(costs)
+        views.append({"arm": x["arm"], "base_arm": "self", "paired_tasks": len(paired),
+                      "extra_catches": len(gained), "caught_by_extra_missed_by_base": gained,
+                      "caught_by_base_missed_by_extra": lost,
+                      "base_false_alarms": fa("self"), "extra_false_alarms": fa(x["arm"]),
+                      "additional_false_alarms": fa(x["arm"]) - fa("self"),
+                      "additional_est_cost_usd": round(sum(c1 - c0 for c0, c1 in costs), 4) if known else None})
+    return {"note": ESCALATION_NOTE, "views": views}
+
+
+def escalation_lines(esc: dict | None) -> list[str]:
+    if not esc:
+        return []
+    L = ["", "**Escalation view** (extra arm vs the self arm)", "", f"> {esc['note']}", ""]
+    for v in esc["views"]:
+        cost = ("n/a (no cost rate for one of the arms)" if v["additional_est_cost_usd"] is None
+                else f"${v['additional_est_cost_usd']:.4f} more (estimated)")
+        L.append(f"- `{v['arm']}` over {v['paired_tasks']} paired tasks: caught {v['extra_catches']} more planted "
+                 f"flaw(s) than self, {v['additional_false_alarms']:+d} false alarms "
+                 f"({v['extra_false_alarms']} vs {v['base_false_alarms']}), {cost}.")
+        for g in v["caught_by_extra_missed_by_base"]:
+            L.append(f"  - caught by `{v['arm']}`, missed by self: {g['task']} ({g['tier']})")
+        if v["caught_by_base_missed_by_extra"]:
+            L.append(f"  - caught by self, missed by `{v['arm']}`: " + ", ".join(v["caught_by_base_missed_by_extra"]))
+    return L
+
+
 def summary_table(summ: list[dict]) -> list[str]:
     L = ["", "| arm | planted-flaw tasks caught | missed | false alarms (correct tasks) | reviewer errors | "
          "checks failed | est. cost | review seconds |", "|---|---|---|---|---|---|---|---|"]
@@ -350,6 +401,7 @@ def markdown(rep: dict) -> str:
         L += ["", f"**all tiers** ({rep['task_count']} tasks)"] + summary_table(rep["summary"])
     elif not by_tier:
         L += summary_table(rep["summary"])
+    L += escalation_lines(rep.get("escalation"))
     L += ["", "| task | tier | truth | arm | verdict | outcome | est. cost | seconds |",
           "|---|---|---|---|---|---|---|---|"]
     for r in rep["rows"]:
@@ -389,6 +441,7 @@ def run_all(args, cfg: dict | None) -> dict:
             "tier_counts": {t: sum(1 for x in tasks if x["tier"] == t) for t in TIERS
                             if any(x["tier"] == t for x in tasks)},
             "rows": rows, "summary": summarize(rows, arms),
+            "escalation": escalation(rows, arms),
             "summary_by_tier": {t: summarize([r for r in rows if r.get("tier") == t], arms)
                                 for t in TIERS if any(x["tier"] == t for x in tasks)},
             "generated_at_unix": int(time.time())}
