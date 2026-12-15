@@ -1,5 +1,7 @@
 # bench: an offline test of bouncer's mechanics
 
+*Looking for real-model results? That is a separate, opt-in harness: [bench/real/](real/README.md). This page is only about the offline mock bench.*
+
 **Read this first.** The reviewer in this bench is a **mock**: a short script of regexes that the fixture author wrote *after* seeding each defect. It knows the answer. So these results measure **bouncer's mechanics**: that it runs checks, enforces `--allow-path`, binds approvals to a commit and tree, sends the reviewer the real patch (or says it was cut), and obeys the verdict it gets back. They do **not** measure how well any real model reviews code. There is no accuracy, catch rate or cost number here, and none should be quoted from this bench.
 
 ```bash

@@ -69,6 +69,13 @@ effort = "medium"
 max_rounds = 3
 # require_independent = true   # refuse to run with only one worker (no self-review)
 
+# Only read by `python -m bench.real` (the opt-in eval, see bench/real/README.md); bouncer itself ignores it.
+# The eval runs a "self" arm (a fresh read-only session of `worker`) and an "independent" arm (`reviewer`).
+# Pick a reviewer that is a different model or vendor than the worker, or the comparison means little.
+[eval]
+worker   = "claude-sonnet-5-5"
+reviewer = "gpt-6-2-sol"
+
 # Skills an agent may attach to a worker's prompt with `bouncer run --skill <name>` (see `bouncer skills`).
 # [skills.tasklift]
 # path = "skills/tasklift.md"

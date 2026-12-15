@@ -6,3 +6,4 @@ dist/
 .venv/
 bouncer.toml
 !src/bouncer/bouncer.example.toml
+bench/real/results/
