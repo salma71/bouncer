@@ -16,6 +16,20 @@ This illustration shows an approval workflow (recorded before the enforced gate;
 
 </div>
 
+![A 73-second terminal recording of the bouncer demo: the worker's checks pass, the reviewer blocks a sneaky patch, a second attempt is approved, and check-approval fails after a file is edited.](docs/assets/demo.gif)
+
+*This recording uses a scripted mock worker and a scripted mock reviewer (tiny scripts, not models), offline. It shows the flow and the approval gate, not how well a real model reviews. Script: [`examples/demo/run_story.sh`](examples/demo/run_story.sh); how it was recorded: [`docs/demo`](docs/demo).*
+
+**Why.** A coding agent can make the tests you wrote pass and still break a requirement those tests never checked, and when the same agent grades its own work, everything looks green. Bouncer runs your command checks, then hands the patch to a different reviewer, and the task is only `done` if both pass. A human approval is tied to the exact commit and working tree, so editing a file afterwards makes it stop counting.
+
+**Quickstart** (Python 3.11+ and Git, nothing else; offline, no API keys):
+
+```bash
+git clone https://github.com/salma71/bouncer.git && cd bouncer
+python3 -m venv .venv && source .venv/bin/activate && python -m pip install -e .
+bash examples/demo/run_story.sh
+```
+
 ---
 
 ## What does Bouncer catch that my tests don't?
