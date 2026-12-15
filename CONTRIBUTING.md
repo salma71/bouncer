@@ -15,6 +15,14 @@ pytest
 ## Workflows
 `.github/workflows/bouncer-gate.yml` is reusable; `ci.yml` calls it in `gate-local` and `gate-pinned`. Pin every `uses:` to a full commit SHA (look it up with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`, never guess), keep `permissions: contents: read`, and pass inputs to shell through `env:`, never `${{ }}` inside `run:`. `tests/test_ci_workflow.py` checks those rules and runs the workflow's shell steps locally; `actionlint .github/workflows/*.yml` is worth running too. If you change the pinned `bouncer-ref` in `ci.yml`, use a commit that has `approve` and `check-approval`.
 
+## Releasing to PyPI
+`.github/workflows/release.yml` runs only when a tag like `v0.1.0` is pushed by hand. It checks that the tag, `pyproject.toml` and `bouncer.__version__` agree, runs the tests and the bench, builds the sdist and wheel, and uploads them with PyPI trusted publishing (OIDC, no token stored anywhere). The distribution name is `bouncer-ai` (the name `bouncer` is taken on PyPI); the command stays `bouncer`. Nothing has been published yet. One-time setup, which only the project owner can do:
+
+1. Sign in to pypi.org, open **Your projects → Publishing** (<https://pypi.org/manage/account/publishing/>) and add a **pending publisher**: PyPI project name `bouncer-ai`, owner `salma71`, repository `bouncer`, workflow filename `release.yml`, environment name `pypi`. A pending publisher reserves nothing until the first upload; do this soon, because the name is first come, first served.
+2. On GitHub, open **Settings → Environments**, create an environment named `pypi`, and add yourself as a required reviewer so every upload needs a click. Optionally restrict it to tags matching `v*`.
+3. Bump the version in `pyproject.toml` and `src/bouncer/__init__.py`, merge, then from an up-to-date `main`: `git tag v0.1.0 && git push origin v0.1.0`. Approve the `publish` job when it waits for the environment.
+4. After the first upload, the pending publisher becomes a normal trusted publisher on the project. A published version can be yanked but not replaced, so check `python -m build` output locally first.
+
 ## Adding a bench task
 `bench/` is an offline test of bouncer's mechanics with a **mock** reviewer; see [bench/README.md](bench/README.md).
 1. Make `bench/tasks/<tNN-name>/repo/` with the starting files, including a visible test such as `test_m.py` run by a `[cmd: python3 test_m.py]` check. Keep it to a few lines, standard library only.
