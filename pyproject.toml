@@ -8,7 +8,22 @@ version = "0.1.0"
 description = "Route each task to the cheapest capable AI agent, then make a different agent check the work."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Salma Elmasry" }]
+keywords = ["ai", "agents", "code-review", "cli", "git", "approval-gate"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Version Control :: Git",
+]
 dependencies = []
 
 [project.urls]
@@ -21,6 +36,13 @@ bouncer = "bouncer.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bouncer"]
+
+# The skills live at the repo root; ship them inside the package too.
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "bouncer/skills"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/skills", "/tests", "/bench", "/examples", "/docs", "/README.md", "/LICENSE", "/NOTICE", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -104,9 +104,24 @@ Reviewer confirmation:
 
 ## Install
 
-**Requirements:** Python 3.11+ and Git. No runtime dependencies. The `claude` and `codex` CLIs are optional (only needed for real workers). Bouncer is **not on PyPI yet**, so `pip install bouncer-ai` will not work.
+**Requirements:** Python 3.11+ and Git. No runtime dependencies. The `claude` and `codex` CLIs are optional (only needed for real workers). The PyPI distribution is named `bouncer-ai` (the name `bouncer` belongs to another project); the command is `bouncer`.
 
-**1. From a clone (works today):**
+**1. pipx or uvx (once `bouncer-ai` is published on PyPI; it is not yet, so these will fail until then):**
+
+```bash
+pipx install bouncer-ai
+# or run it without installing:
+uvx --from bouncer-ai bouncer --version
+```
+
+**2. From GitHub, pinned to a commit (works today):** replace `<full-commit-sha>` with a 40-character commit from the [commit list](https://github.com/salma71/bouncer/commits/main); a SHA, unlike a branch, cannot move under you.
+
+```bash
+pipx install "git+https://github.com/salma71/bouncer.git@<full-commit-sha>"
+# or: uvx --from "git+https://github.com/salma71/bouncer.git@<full-commit-sha>" bouncer --version
+```
+
+**3. From a clone (to hack on it or run the tests):**
 
 ```bash
 git clone https://github.com/salma71/bouncer.git && cd bouncer
@@ -114,13 +129,7 @@ python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -e .
 ```
 
-**2. With pipx (works once the repository is public):**
-
-```bash
-pipx install git+https://github.com/salma71/bouncer.git
-```
-
-**3. Check it worked:**
+**4. Check it worked:**
 
 ```bash
 bouncer --version
