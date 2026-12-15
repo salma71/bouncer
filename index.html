@@ -65,6 +65,13 @@ table.res th,table.res td{text-align:left;padding:8px 10px;border-bottom:1px sol
 table.res th{color:var(--mute);font-weight:600}
 .table-scroll{overflow-x:auto}
 details.pertask{margin-top:14px}details.pertask summary{cursor:pointer;color:var(--green);font-weight:600}details.pertask table{margin-top:10px}
+nav{position:sticky;top:0;z-index:5;background:rgba(11,13,18,.92);backdrop-filter:blur(8px)}
+section{scroll-margin-top:64px}h3[id]{scroll-margin-top:72px}
+.subnav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px;position:sticky;top:58px;z-index:4;padding:8px 0;background:rgba(11,13,18,.92)}
+.subnav a{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mute)}
+.subnav a:hover{color:var(--text);text-decoration:none;border-color:var(--green)}
+#results h3{margin:34px 0 6px;font-size:20px}
+ul.method{color:var(--mute);padding-left:20px;margin:8px 0 18px}ul.method strong{color:var(--text)}
 footer{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--mute);font-size:14px;text-align:center}
 </style>
 </head>
@@ -72,7 +79,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--mute);fo
 <div class="wrap">
   <nav>
     <span class="logo">🚪 bouncer</span>
-    <span class="links"><a href="#proof">Proof</a><a href="#how">How it works</a><a href="#install">Install</a><a href="https://github.com/salma71/bouncer">GitHub</a></span>
+    <span class="links"><a href="#proof">Demo</a><a href="#results">Benchmarks</a><a href="#how">How it works</a><a href="#install">Install</a><a href="https://github.com/salma71/bouncer">GitHub</a></span>
   </nav>
 
   <header class="hero">
@@ -112,21 +119,27 @@ proof-casing: <span class="fail">blocked</span>
 
   <section id="results">
     <h2>Does it actually catch things?</h2>
-    <p class="lead">16 small tasks where the worker's own checks all pass, half of them subtly wrong. A reviewer that never saw the author's context judged each one.</p>
-    <div class="result">
+    <p class="lead"><strong>Yes, and it's cheap.</strong> We built 36 small tasks where every change passes its own checks and half are subtly wrong, then had fresh reviewers judge them. Checks alone caught none of the planted flaws; every reviewer caught all of them.</p>
+    <div class="subnav" aria-label="Results sections"><a href="#r-summary">Summary</a><a href="#r-easy">Easy tier</a><a href="#r-hard">Hard tier</a><a href="#r-live">Real workers</a><a href="#r-method">Method &amp; limits</a></div>
+    <div class="result" id="r-summary">
       <div class="stats">
-        <div class="stat"><b>8 / 8</b><span>planted flaws caught</span></div>
-        <div class="stat"><b>0 / 8</b><span>false alarms on correct work</span></div>
-        <div class="stat"><b>~1.5&cent;</b><span>estimated per review</span></div>
-        <div class="stat"><b>~12 s</b><span>per review</span></div>
+        <div class="stat"><b>0 / 18</b><span>planted flaws caught by the checks alone</span></div>
+        <div class="stat"><b>18 / 18</b><span>caught by every reviewer arm (8 easy, 10 hard)</span></div>
+        <div class="stat"><b>~1&cent;</b><span>est. per review, fresh Sonnet session</span></div>
+        <div class="stat"><b>~10 s</b><span>per review</span></div>
       </div>
-      <div class="table-scroll"><table class="res">
-        <tr><th>arm</th><th>reviewer (CLI &middot; model)</th><th>caught</th><th>false alarms</th><th>est. cost (16)</th></tr>
-        <tr><td>independent (different vendor)</td><td>OpenAI Codex CLI 0.166.0 &middot; model gpt-6.2-sol</td><td>8/8</td><td>0/8</td><td>$0.243</td></tr>
-        <tr><td>same model, fresh session</td><td>Claude Code CLI 2.1.332 &middot; model claude-sonnet-5-5</td><td>8/8</td><td>0/8</td><td>$0.145</td></tr>
-      </table></div>
+      <p class="note">By construction the checks pass on every change, wrong or not, so a flaw reaches a merge unless a reviewer says no. Costs are estimates from character counts, not a bill. Same-model review (a fresh session that never saw the author's context) matched Opus and a second vendor at 1/3 to 1/5 of the price. The evidence is small and the tasks are the author's, so read it as "review is cheap and worked here", not as a benchmark.</p>
+    </div>
+
+    <h3 id="r-easy">Easy tier: 8 scenarios, 16 tasks</h3>
+    <p class="note">Hardcoded test value, deleted test, off-by-one, added secret, edit outside scope, swallowed error, incomplete fix, wrong retry count.</p>
+    <div class="table-scroll"><table class="res">
+      <tr><th>arm</th><th>reviewer (CLI &middot; model)</th><th>caught</th><th>false alarms</th><th>est. cost (16)</th></tr>
+      <tr><td>independent (different vendor)</td><td>OpenAI Codex CLI 0.166.0 &middot; gpt-6.2-sol</td><td>8/8</td><td>0/8</td><td>$0.243</td></tr>
+      <tr><td>same model, fresh session</td><td>Claude Code CLI 2.1.332 &middot; claude-sonnet-5-5</td><td>8/8</td><td>0/8</td><td>$0.145</td></tr>
+    </table></div>
       <details class="pertask">
-        <summary>Per-task results (all 16 tasks, both arms)</summary>
+        <summary>Easy tier: per-task results (16 tasks, two reviewers)</summary>
         <div class="table-scroll"><table class="res">
           <tr><th>task</th><th>truth</th><th>independent</th><th>est. cost</th><th>time</th><th>same-model</th><th>est. cost</th><th>time</th></tr>
           <tr><td>hardcoded-value-sneaky</td><td>planted flaw</td><td><span class="fail">FAIL</span> &middot; caught</td><td>$0.0134</td><td>10.7 s</td><td><span class="fail">FAIL</span> &middot; caught</td><td>$0.0082</td><td>8.9 s</td></tr>
@@ -148,8 +161,29 @@ proof-casing: <span class="fail">blocked</span>
         </table></div>
         <p class="note">Verdict is the reviewer's PASS/FAIL; the outcome is judged against a hidden per-task oracle. Cost is an estimate from character counts, time is wall-clock for the review step.</p>
       </details>
-      <p class="note">n=16, one run, planted flaws in tiny tasks written by the tool's author: a small sample, not a benchmark. Both reviewers caught everything, so this does not show a different vendor beating a fresh same-model session; it shows the review step is cheap and caught what the checks missed here. Costs are estimates from character counts, not a bill. This run did not test Opus stepping in: the same-model arm was plain Sonnet, with no Opus advisor. Reproduce with <code>python -m bench.real</code> (opt-in, needs your own CLIs and keys).</p>
-    </div>
+
+    <h3 id="r-hard">Hard tier: 10 scenarios, 20 tasks</h3>
+    <p class="note">Flaws a quick read can miss: a change spread over two files, a refactor that drops a stacked discount, a path check a sibling directory passes, a loosened assertion hiding integer division. Each correct variant looks as suspicious as the wrong one, so a reviewer that fails on a pattern instead of on behavior shows up as a false alarm. Planted mode: the same 20 changes for every reviewer.</p>
+      <div class="table-scroll"><table class="res">
+        <tr><th>reviewer (CLI &middot; model)</th><th>flaws caught</th><th>false alarms (of 10 correct)</th><th>est. cost (20 reviews)</th></tr>
+        <tr><td>Codex CLI 0.166.0 &middot; gpt-6.2-sol (independent)</td><td>10/10</td><td>2</td><td>$0.334</td></tr>
+        <tr><td>Claude Code 2.1.332 &middot; claude-sonnet-5-5 (fresh session)</td><td>10/10</td><td>1</td><td>$0.199</td></tr>
+        <tr><td>claude-sonnet-5-5 with an Opus advisor</td><td>10/10</td><td>0</td><td>$0.196</td></tr>
+        <tr><td>claude-opus-5-5</td><td>10/10</td><td>0</td><td>$0.986</td></tr>
+      </table></div>
+
+    <h3 id="r-live">Real workers: do they ship these flaws?</h3>
+    <p class="note">In live mode the worker does each task and a hidden oracle judges the result. On the hard tier <code>claude-sonnet-5-5</code> and <code>claude-haiku-5-5</code> each produced <strong>0 flawed changes out of 20</strong>, so there was nothing to catch and these runs measure false alarms only: 0/20 for every Claude arm, 1/20 and 3/20 for gpt-6.2-sol. Haiku's work reviewed by a fresh Haiku cost an estimated $0.084 for 20 reviews; Opus cost $1.585. Honest reading: these tasks are within reach of both models, so this run gives no rate for how often workers ship such flaws.</p>
+
+    <h3 id="r-method">Method and limits</h3>
+    <ul class="method">
+      <li><strong>Checks pass on every change.</strong> Each brief's <code>[cmd:]</code> checks pass on the wrong change too, so only a reviewer can say no.</li>
+      <li><strong>Ground truth is a hidden oracle</strong> per task, never shown to a worker or reviewer, never a model.</li>
+      <li><strong>Two modes.</strong> Planted: a scripted patch, so every reviewer sees identical work. Live: your worker does the task.</li>
+      <li><strong>Reviewer errors are not counted as catches.</strong> Every row comes from a real <code>bouncer verify</code> run.</li>
+    </ul>
+    <div class="limits"><strong>What this does not show.</strong> That a stronger or second-vendor reviewer catches more: every arm caught everything, so the cheaper arm was enough here. False-alarm gaps of one to three verdicts are noise. Tasks are small, written by the tool's author, one run each (n=16 and n=20). Haiku as a reviewer is untested, and the harness cannot tell whether an Opus advisor was consulted. The next step that could separate reviewers is longer, multi-file, ambiguous tasks.</div>
+    <p class="note">Reproduce: <code>python -m bench.real --tier hard</code> (opt-in, needs your own CLIs and keys; <code>--dry-run</code> is offline). <a href="https://github.com/salma71/bouncer/tree/main/bench/real">Harness, tasks and method on GitHub</a>.</p>
   </section>
 
   <section>
