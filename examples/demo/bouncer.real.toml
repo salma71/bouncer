@@ -75,6 +75,8 @@ max_rounds = 3
 [eval]
 worker   = "claude-sonnet-5-5"
 reviewer = "gpt-6-2-sol"
+# Optional: more reviewer arms, each a worker above, run on the same work (e.g. Sonnet+Opus advisor vs plain Opus).
+# extra_reviewers = ["claude-sonnet-5-5-reviewer", "claude-opus-5-5"]
 
 # Skills an agent may attach to a worker's prompt with `bouncer run --skill <name>` (see `bouncer skills`).
 # [skills.tasklift]

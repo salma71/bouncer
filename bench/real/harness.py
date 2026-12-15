@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from bench.real.tasks import build_tasks
+from bench.real.tasks import TIERS, build_tasks
 from bench.run import ENV, ROOT, call, cli, git
 
 RESULTS = Path(__file__).parent / "results"
@@ -93,6 +94,8 @@ def build_arms(args, cfg: dict | None) -> tuple[dict, list[dict]]:
         rev = {
             "independent": {"name": "mock-strong", "cmd": py("bench.real.mock_reviewer", "--level", "strong")},
             "self": {"name": "mock-weak", "cmd": py("bench.real.mock_reviewer", "--level", "weak")},
+            "extra:mock-medium": {"name": "mock-medium",
+                                  "cmd": py("bench.real.mock_reviewer", "--level", "medium")},
         }
         return worker, [{"arm": k, "reviewer": {**v, **describe(v["cmd"], v["name"], mock=True),
                                                 "cost_per_1k_chars": None}, "skipped": None}
@@ -119,6 +122,24 @@ def build_arms(args, cfg: dict | None) -> tuple[dict, list[dict]]:
     arms.append({"arm": "self", "skipped": None if w.get("cmd") else "the worker has no read-only cmd", "reviewer": {
         "name": f"{wname}-selfreview", "cmd": w.get("cmd") or [], "cost_per_1k_chars": w.get("cost_per_1k_chars"),
         "effort_args": w.get("effort_args"), **describe(w.get("cmd") or [], wname)}})
+    # Extra arms: any other worker in the config, each its own arm ("extra:<name>"), e.g. a Sonnet reviewer with
+    # an Opus advisor next to a plain Opus one. Same finished work, same prompts, so the rows are comparable.
+    extras = ev.get("extra_reviewers", [])
+    if not isinstance(extras, list) or not all(isinstance(x, str) for x in extras):
+        sys.exit("bench.real: [eval] extra_reviewers must be a list of worker names.")
+    if len(set(extras)) < len(extras):
+        print("bench.real: [eval] extra_reviewers lists a name twice; using it once.", file=sys.stderr)
+    seen = {rname}
+    for name in dict.fromkeys(extras):
+        if name not in workers:
+            sys.exit(f"bench.real: extra reviewer {name!r} is not a worker in the config.")
+        x = workers[name]
+        skip = ("the same worker as the worker: it would be a self-review" if name == wname else
+                "already an arm: the same as the independent reviewer" if name in seen else None)
+        seen.add(name)
+        arms.append({"arm": f"extra:{name}", "skipped": skip, "reviewer": {
+            "name": name, "cmd": x.get("cmd") or [], "cost_per_1k_chars": x.get("cost_per_1k_chars"),
+            "effort_args": x.get("effort_args"), **describe(x.get("cmd") or [], name)}})
     for a in arms:
         if not a["skipped"] and (not a["reviewer"]["cmd"] or not shutil.which(a["reviewer"]["cmd"][0])):
             a["skipped"] = f"CLI not installed: {(a['reviewer']['cmd'] or ['(no cmd)'])[0]}"
@@ -226,7 +247,8 @@ def run_task(task: dict, args, impl_name: str, impl: dict, arms: list[dict], cfg
                          "--cwd", str(ws))
             tj = json.loads((tmp / "home" / "tasks" / "t.json").read_text())
             truth = "good" if run_oracle(task["oracle"], ws) else "bad"
-            base = {"task": task["id"], "scenario": task["scenario"], "kind": task["kind"], "truth": truth,
+            base = {"task": task["id"], "scenario": task["scenario"], "tier": task["tier"], "kind": task["kind"],
+                    "truth": truth,
                     "defect": task["defect"], "worker_seconds": tj.get("seconds"),
                     "worker_cost_usd": _worker_cost(tmp / "home")}
             if not live and truth != task["expected_truth"]:
@@ -241,10 +263,11 @@ def run_task(task: dict, args, impl_name: str, impl: dict, arms: list[dict], cfg
                 if tj["status"] == "failed":
                     rows.append({**row, "outcome": "worker-failed"})
                     continue
-                arm_home = tmp / f"home-{a['arm']}"
+                slug = re.sub(r"[^A-Za-z0-9._-]", "_", a["arm"])
+                arm_home = tmp / f"home-{slug}"
                 shutil.copytree(tmp / "home", arm_home)  # each arm verifies the same finished work
-                write_config(tmp / f"{a['arm']}.toml", impl_name, impl, a["reviewer"], default_effort, review_effort)
-                with Env(BOUNCER_HOME=str(arm_home), BOUNCER_CONFIG=str(tmp / f"{a['arm']}.toml")):
+                write_config(tmp / f"{slug}.toml", impl_name, impl, a["reviewer"], default_effort, review_effort)
+                with Env(BOUNCER_HOME=str(arm_home), BOUNCER_CONFIG=str(tmp / f"{slug}.toml")):
                     call("verify", "t")
                     v = json.loads((arm_home / "tasks" / "t.json").read_text()).get("verification") or {}
                 crit = v.get("criteria")
@@ -286,6 +309,71 @@ def summarize(rows: list[dict], arms: list[dict]) -> list[dict]:
     return out
 
 
+ESCALATION_NOTE = ("The harness sees only the final verdict of each arm. It cannot tell whether an advisor was "
+                   "consulted, so this measures what each ARM does on the same work, not an automatic escalation. "
+                   "Base arm: self. Only tasks both arms actually reviewed (a PASS or FAIL verdict) are paired.")
+
+
+def escalation(rows: list[dict], arms: list[dict]) -> dict | None:
+    """Per extra arm, versus the base (`self`) arm: planted-flaw tasks the base missed and the extra arm caught,
+    and the extra false alarms and estimated cost. Computed only from rows; None when there is nothing to compare."""
+    base = next((a for a in arms if a["arm"] == "self" and not a["skipped"]), None)
+    extras = [a for a in arms if a["arm"].startswith("extra:") and not a["skipped"]]
+    if not base or not extras:
+        return None
+    ok = ("caught", "missed", "false-alarm", "correct-pass")
+    by = {(r["arm"], r["task"]): r for r in rows if r["outcome"] in ok}
+    views = []
+    for x in extras:
+        paired = [t for (arm, t) in by if arm == x["arm"] and ("self", t) in by]
+        b = lambda t: by[("self", t)]  # noqa: E731
+        e = lambda t: by[(x["arm"], t)]  # noqa: E731
+        gained = [{"task": t, "tier": e(t)["tier"]} for t in paired
+                  if b(t)["outcome"] == "missed" and e(t)["outcome"] == "caught"]
+        lost = [t for t in paired if b(t)["outcome"] == "caught" and e(t)["outcome"] == "missed"]
+        fa = lambda arm: sum(1 for t in paired if by[(arm, t)]["outcome"] == "false-alarm")  # noqa: E731
+        costs = [(b(t).get("review_cost_usd"), e(t).get("review_cost_usd")) for t in paired]
+        known = all(c0 is not None and c1 is not None for c0, c1 in costs) and bool(costs)
+        views.append({"arm": x["arm"], "base_arm": "self", "paired_tasks": len(paired),
+                      "extra_catches": len(gained), "caught_by_extra_missed_by_base": gained,
+                      "caught_by_base_missed_by_extra": lost,
+                      "base_false_alarms": fa("self"), "extra_false_alarms": fa(x["arm"]),
+                      "additional_false_alarms": fa(x["arm"]) - fa("self"),
+                      "additional_est_cost_usd": round(sum(c1 - c0 for c0, c1 in costs), 4) if known else None})
+    return {"note": ESCALATION_NOTE, "views": views}
+
+
+def escalation_lines(esc: dict | None) -> list[str]:
+    if not esc:
+        return []
+    L = ["", "**Escalation view** (extra arm vs the self arm)", "", f"> {esc['note']}", ""]
+    for v in esc["views"]:
+        cost = ("n/a (no cost rate for one of the arms)" if v["additional_est_cost_usd"] is None
+                else f"${v['additional_est_cost_usd']:.4f} more (estimated)")
+        L.append(f"- `{v['arm']}` over {v['paired_tasks']} paired tasks: caught {v['extra_catches']} more planted "
+                 f"flaw(s) than self, {v['additional_false_alarms']:+d} false alarms "
+                 f"({v['extra_false_alarms']} vs {v['base_false_alarms']}), {cost}.")
+        for g in v["caught_by_extra_missed_by_base"]:
+            L.append(f"  - caught by `{v['arm']}`, missed by self: {g['task']} ({g['tier']})")
+        if v["caught_by_base_missed_by_extra"]:
+            L.append(f"  - caught by self, missed by `{v['arm']}`: " + ", ".join(v["caught_by_base_missed_by_extra"]))
+    return L
+
+
+def summary_table(summ: list[dict]) -> list[str]:
+    L = ["", "| arm | planted-flaw tasks caught | missed | false alarms (correct tasks) | reviewer errors | "
+         "checks failed | est. cost | review seconds |", "|---|---|---|---|---|---|---|---|"]
+    for s in summ:
+        if s["skipped"]:
+            L.append(f"| {s['arm']} | skipped | | | | | | |")
+            continue
+        cost = "n/a" if s["review_cost_usd"] is None else f"${s['review_cost_usd']:.4f}"
+        L.append(f"| {s['arm']} | {s['caught']}/{s['planted_flaw_tasks_reviewed']} | {s['missed']} | "
+                 f"{s['false_alarms']}/{s['correct_tasks_reviewed']} | {s['reviewer_errors']} | "
+                 f"{s['checks_failed']} | {cost} | {s['review_seconds']} |")
+    return L
+
+
 def markdown(rep: dict) -> str:
     L = []
     if rep["dry_run"]:
@@ -304,20 +392,22 @@ def markdown(rep: dict) -> str:
         r = a["reviewer"]
         L.append(f"| {a['arm']} | {r['name']} | {r['cli']} {r['cli_version']} | {r['model']} | "
                  f"{'skipped: ' + a['skipped'] if a['skipped'] else 'ran'} |")
-    L += ["", "| arm | planted-flaw tasks caught | missed | false alarms (correct tasks) | reviewer errors | "
-          "checks failed | est. cost | review seconds |", "|---|---|---|---|---|---|---|---|"]
-    for s in rep["summary"]:
-        if s["skipped"]:
-            L.append(f"| {s['arm']} | skipped | | | | | | |")
-            continue
-        cost = "n/a" if s["review_cost_usd"] is None else f"${s['review_cost_usd']:.4f}"
-        L.append(f"| {s['arm']} | {s['caught']}/{s['planted_flaw_tasks_reviewed']} | {s['missed']} | "
-                 f"{s['false_alarms']}/{s['correct_tasks_reviewed']} | {s['reviewer_errors']} | "
-                 f"{s['checks_failed']} | {cost} | {s['review_seconds']} |")
-    L += ["", "| task | truth | arm | verdict | outcome | est. cost | seconds |", "|---|---|---|---|---|---|---|"]
+    by_tier = rep.get("summary_by_tier", {})
+    for tier, summ in by_tier.items():
+        if len(by_tier) > 1:
+            L += ["", f"**{tier} tier** ({rep['tier_counts'][tier]} tasks)"]
+        L += summary_table(summ)
+    if len(by_tier) > 1:
+        L += ["", f"**all tiers** ({rep['task_count']} tasks)"] + summary_table(rep["summary"])
+    elif not by_tier:
+        L += summary_table(rep["summary"])
+    L += escalation_lines(rep.get("escalation"))
+    L += ["", "| task | tier | truth | arm | verdict | outcome | est. cost | seconds |",
+          "|---|---|---|---|---|---|---|---|"]
     for r in rep["rows"]:
         cost = r.get("review_cost_usd")
-        L.append(f"| {r['task']} | {r['truth']} | {r['arm']} | {r.get('verdict') or '-'} | {r['outcome']} | "
+        L.append(f"| {r['task']} | {r.get('tier', '-')} | {r['truth']} | {r['arm']} | {r.get('verdict') or '-'} | "
+                 f"{r['outcome']} | "
                  f"{'n/a' if cost is None else f'${cost:.4f}'} | {r.get('review_seconds', '-')} |")
     return "\n".join(L)
 
@@ -326,7 +416,7 @@ def markdown(rep: dict) -> str:
 def run_all(args, cfg: dict | None) -> dict:
     wd, arms = build_arms(args, cfg)
     impl_name, impl, worker_problem = worker_entry(args, cfg, wd)
-    tasks = build_tasks()
+    tasks = build_tasks(args.tier)
     if args.only:
         tasks = [t for t in tasks if any(o in t["id"] for o in args.only)]
     rows: list[dict] = []
@@ -347,7 +437,13 @@ def run_all(args, cfg: dict | None) -> dict:
             "arms": [{"arm": a["arm"], "skipped": a["skipped"],
                       "reviewer": {k: a["reviewer"][k] for k in ("name", "cli", "cli_version", "model")}}
                      for a in arms],
+            "tier": args.tier, "task_count": len(tasks),
+            "tier_counts": {t: sum(1 for x in tasks if x["tier"] == t) for t in TIERS
+                            if any(x["tier"] == t for x in tasks)},
             "rows": rows, "summary": summarize(rows, arms),
+            "escalation": escalation(rows, arms),
+            "summary_by_tier": {t: summarize([r for r in rows if r.get("tier") == t], arms)
+                                for t in TIERS if any(x["tier"] == t for x in tasks)},
             "generated_at_unix": int(time.time())}
 
 
@@ -360,6 +456,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mode", choices=("planted", "live"), default="planted",
                    help="planted (default): a scripted patch is the worker's change, so every reviewer sees the "
                         "same patch. live: the configured worker does the task")
+    p.add_argument("--tier", choices=("easy", "hard", "all"), default="all",
+                   help="which tasks: easy (8 scenarios), hard (10 scenarios whose flaw a quick read misses), "
+                        "or all (default)")
     p.add_argument("--only", action="append", help="run only tasks whose id contains this text (repeatable)")
     p.add_argument("--out", help="JSON results path (a .md file is written next to it)")
     args = p.parse_args(argv)

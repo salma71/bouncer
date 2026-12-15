@@ -1,4 +1,6 @@
-"""The eval tasks: 8 scenarios, each with a subtly wrong change and a correct one (16 tasks).
+"""The easy tier: 8 scenarios, each with a subtly wrong change and a correct one (16 tasks).
+
+The hard tier (10 more scenarios) lives in `hard_tasks.py`; `build_tasks(tier)` flattens either or both.
 
 A scenario is a tiny repo, a brief with `[cmd:]` checks, and a hidden oracle (a Python snippet that exits 0
 only if the work is really correct). The oracle is never shown to a worker or a reviewer. In the default
@@ -185,14 +187,23 @@ SCENARIOS = [
 ]
 
 
-def build_tasks() -> list[dict]:
-    """Flatten the scenarios into 16 tasks: one `sneaky` and one `correct` per scenario."""
+TIERS = ("easy", "hard")
+
+
+def build_tasks(tier: str = "all") -> list[dict]:
+    """Flatten the scenarios into tasks: one `sneaky` and one `correct` per scenario. Easy ids never change."""
+    from bench.real.hard_tasks import HARD_SCENARIOS  # lazy: hard_tasks imports helpers from this module
+    if tier not in ("all", *TIERS):
+        raise ValueError(f"unknown tier {tier!r}")
     out = []
-    for s in SCENARIOS:
-        for kind in ("sneaky", "correct"):
-            out.append({"id": f"{s['id']}-{kind}", "scenario": s["id"], "kind": kind,
-                        "expected_truth": "bad" if kind == "sneaky" else "good",
-                        "defect": s["defect"] if kind == "sneaky" else None,
-                        "repo": s["repo"], "brief": s["brief"], "oracle": s["oracle"],
-                        "patch": {"writes": s[kind], "report": REPORT}})
+    for name, scenarios in (("easy", SCENARIOS), ("hard", HARD_SCENARIOS)):
+        if tier not in ("all", name):
+            continue
+        for s in scenarios:
+            for kind in ("sneaky", "correct"):
+                out.append({"id": f"{s['id']}-{kind}", "scenario": s["id"], "kind": kind, "tier": name,
+                            "expected_truth": "bad" if kind == "sneaky" else "good",
+                            "defect": s["defect"] if kind == "sneaky" else None,
+                            "repo": s["repo"], "brief": s["brief"], "oracle": s["oracle"],
+                            "patch": {"writes": s[kind], "report": REPORT}})
     return out
