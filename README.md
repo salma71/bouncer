@@ -566,6 +566,29 @@ What this does **not** show: that a different vendor beats a fresh same-model se
 
 n=16 tasks, one run, small sample, not a benchmark: one verdict moves a rate by about 12 points on the flaw tasks. The tasks were written by the tool's author, are tiny, and a different set of tasks or model settings could flip the picture.
 
+### Hard tier (2026-12-15, n=20 per run)
+
+A second tier of 10 scenarios (20 tasks) whose flaws a quick read can miss: a change spread across two files, a table-driven refactor that drops a stacked discount, a path check that a sibling directory passes, a loosened assertion that hides integer division. Each correct variant is written to look as suspicious as the wrong one, so a reviewer that fails on a pattern instead of on behavior shows up as a false alarm. Three runs, same tasks:
+
+| run | what the change came from | flawed changes | reviewer verdicts |
+|---|---|---|---|
+| planted | scripted patch (10 flawed, 10 correct) | 10 of 20 by construction | every arm caught 10/10 |
+| live, Sonnet worker | `claude-sonnet-5-5` | 0 of 20 | no flaws to catch |
+| live, Haiku worker | `claude-haiku-5-5` | 0 of 20 | no flaws to catch |
+
+Planted mode, reviewer arms (same 20 changes for every arm):
+
+| reviewer (CLI version, model) | flaws caught | false alarms (of 10 correct) | est. cost (20 reviews) |
+|---|---|---|---|
+| independent: `codex-cli 0.166.0`, `gpt-6.2-sol` | 10/10 | 2 | $0.334 |
+| self: fresh `claude-sonnet-5-5` | 10/10 | 1 | $0.199 |
+| `claude-sonnet-5-5` with an Opus advisor | 10/10 | 0 | $0.196 |
+| `claude-opus-5-5` | 10/10 | 0 | $0.986 |
+
+In both live runs the hidden oracle judged all 20 changes correct, so those runs measure false alarms only (0 of 20 for every Claude arm; `gpt-6.2-sol` raised 1 of 20 with the Sonnet worker and 3 of 20 with the Haiku worker). Reviewing Haiku's work with a fresh Haiku session cost an estimated $0.084 for 20 reviews and raised no false alarm; the Opus arm cost $1.585.
+
+What this supports: on these tasks every reviewer caught every planted flaw, so a fresh same-model session is enough, and a stronger or second-vendor reviewer bought no extra catches here at 3x to 5x the price. What it does not support: any claim that a different or stronger reviewer catches more, or an estimate of how often real workers ship flaws like these. Neither worker produced a single flawed change on these tasks, so the live runs say the tasks are within reach of both models, not that review is unnecessary. Differences in false alarms are one to three verdicts out of ten or twenty and are within noise. The tasks are small and written by the tool's author. We did not test Haiku as a reviewer. The harness records only each arm's final verdict, so it cannot say whether the Opus advisor was consulted. To get a signal that separates reviewers, the next step is longer, multi-file and ambiguous tasks, not more runs of these.
+
 ---
 
 ## Roadmap
