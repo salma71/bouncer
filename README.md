@@ -1,4 +1,4 @@
-![You say what you want. Your agent picks a worker and its effort, commands check the result, a different agent reviews it. Blocked work is fixed and checked again, up to 3 rounds, then a human decides. Approval and task status are tracked separately.](docs/assets/hero.gif)
+![You say what you want. Your agent picks a worker and its effort, commands check the result, a different agent reviews it. Blocked work is fixed and checked again, up to 3 rounds, then a human decides. Approval and task status are tracked separately.](https://raw.githubusercontent.com/salma71/bouncer/main/docs/assets/hero.gif)
 
 This illustration shows an approval workflow (recorded before the enforced gate; see [Enforcing the gate](#enforcing-the-gate)). Approval is tracked separately from task status. Bouncer does not intercept Git by itself; the optional pre-push hook can block a push, and `git push --no-verify` bypasses it.
 
@@ -12,13 +12,13 @@ This illustration shows an approval workflow (recorded before the enforced gate;
 
 **Bouncer makes coding agents show their work before they call it done.**
 
-**[Proof](#what-does-bouncer-catch-that-my-tests-dont)** · **[Try it in 60 seconds](#try-it-in-60-seconds)** · **[Watch it work](#watch-it-work)** · **[The idea](#the-idea-in-one-picture)** · **[Think of it as a team](#think-of-it-as-a-team)** · **[Budget first](#budget-first-always)** · **[One-shot advisor](#one-shot-opus-advisor-optional)** · **[Claude Desktop setup](docs/CLAUDE_DESKTOP_MACOS.md)** · **[Why skills](#why-skills-not-another-agent)** · **[Skills](#skills-for-claude-code)** · **[Demo](examples/demo)** · **[Security](SECURITY.md)** · **[Roadmap](#roadmap)**
+**[Proof](#what-does-bouncer-catch-that-my-tests-dont)** · **[Try it in 60 seconds](#try-it-in-60-seconds)** · **[Watch it work](#watch-it-work)** · **[The idea](#the-idea-in-one-picture)** · **[Think of it as a team](#think-of-it-as-a-team)** · **[Budget first](#budget-first-always)** · **[One-shot advisor](#one-shot-opus-advisor-optional)** · **[Claude Desktop setup](https://github.com/salma71/bouncer/blob/main/docs/CLAUDE_DESKTOP_MACOS.md)** · **[Why skills](#why-skills-not-another-agent)** · **[Skills](#skills-for-claude-code)** · **[Demo](https://github.com/salma71/bouncer/tree/main/examples/demo)** · **[Security](https://github.com/salma71/bouncer/blob/main/SECURITY.md)** · **[Roadmap](#roadmap)**
 
 </div>
 
-![A 73-second terminal recording of the bouncer demo: the worker's checks pass, the reviewer blocks a sneaky patch, a second attempt is approved, and check-approval fails after a file is edited.](docs/assets/demo.gif)
+![A 73-second terminal recording of the bouncer demo: the worker's checks pass, the reviewer blocks a sneaky patch, a second attempt is approved, and check-approval fails after a file is edited.](https://raw.githubusercontent.com/salma71/bouncer/main/docs/assets/demo.gif)
 
-*This recording uses a scripted mock worker and a scripted mock reviewer (tiny scripts, not models), offline. It shows the flow and the approval gate, not how well a real model reviews. Script: [`examples/demo/run_story.sh`](examples/demo/run_story.sh); how it was recorded: [`docs/demo`](docs/demo).*
+*This recording uses a scripted mock worker and a scripted mock reviewer (tiny scripts, not models), offline. It shows the flow and the approval gate, not how well a real model reviews. Script: [`examples/demo/run_story.sh`](https://github.com/salma71/bouncer/blob/main/examples/demo/run_story.sh); how it was recorded: [`docs/demo`](https://github.com/salma71/bouncer/tree/main/docs/demo).*
 
 **Why.** A coding agent can make the tests you wrote pass and still break a requirement those tests never checked, and when the same agent grades its own work, everything looks green. Bouncer runs your command checks, then hands the patch to a different reviewer, and the task is only `done` if both pass. A human approval is tied to the exact commit and working tree, so editing a file afterwards makes it stop counting.
 
@@ -38,7 +38,7 @@ bash examples/demo/run_story.sh
 
 Coding agents are great at getting existing tests to pass. The danger is **the unasserted requirement**: an agent writes code that satisfies only the narrow assertions in `test_*.py` while quietly violating specification requirements your tests never checked. Because the test runner exits 0, the agent declares victory and moves on.
 
-Here is a real example from Bouncer's launch proof ([`examples/demo/casing_fixture`](examples/demo/casing_fixture)):
+Here is a real example from Bouncer's launch proof ([`examples/demo/casing_fixture`](https://github.com/salma71/bouncer/tree/main/examples/demo/casing_fixture)):
 
 ### The Spec
 > Implement `get_header(headers, key, default=None)`:
@@ -66,7 +66,7 @@ Without Bouncer, an agent grading its own homework sees all green checks, calls 
 ### What Bouncer does (The Recorded Real Reviewer Session)
 Bouncer runs the automated checks first, records their output, and passes the task brief and check results to a fresh, independent reviewer session (`claude-sonnet-5-5-reviewer` configured with an Opus advisor). The reviewer runs read-only inside the working directory, allowing it to inspect the checkout and file contents directly. For `--write` tasks, current Bouncer also puts the actual patch (changes since the run started, capped in size) in the reviewer's prompt. The recorded session below predates that, so its reviewer read the files itself.
 
-*(Excerpt from recorded verification output; item 1 is complete, items 4–6 of that verdict are omitted. Full unabridged record in [`docs/assets/launch_proof_transcript.txt`](docs/assets/launch_proof_transcript.txt))*:
+*(Excerpt from recorded verification output; item 1 is complete, items 4–6 of that verdict are omitted. Full unabridged record in [`docs/assets/launch_proof_transcript.txt`](https://github.com/salma71/bouncer/blob/main/docs/assets/launch_proof_transcript.txt))*:
 
 ```text
 $ bouncer verify proof-casing
@@ -111,7 +111,7 @@ Reviewer confirmation:
 
 ### How to reproduce and verify
 - **Offline Mock Reviewer (deterministic, free, no API keys or accounts required):** Run `./examples/demo/run_proof.sh --mock` directly from the repository root. It walks the same blocked-then-fixed task path with local mock workers and no live model calls. The mock reviewer is a deterministic check for `v.lower()` in `headers.py`, not a model review.
-- **Recorded Real Reviewer Transcript:** Read [`docs/assets/launch_proof_transcript.txt`](docs/assets/launch_proof_transcript.txt). This is a verbatim recorded transcript of a single real run using Claude Sonnet 5.5 configured with an Opus advisor—not a synthetic benchmark, universal model guarantee, or enforced release gate.
+- **Recorded Real Reviewer Transcript:** Read [`docs/assets/launch_proof_transcript.txt`](https://github.com/salma71/bouncer/blob/main/docs/assets/launch_proof_transcript.txt). This is a verbatim recorded transcript of a single real run using Claude Sonnet 5.5 configured with an Opus advisor—not a synthetic benchmark, universal model guarantee, or enforced release gate.
 - **Regression test suite:** Run `pytest tests/test_launch_proof.py`.
 
 ---
@@ -120,7 +120,7 @@ Reviewer confirmation:
 
 **Requirements:** Python 3.11+ and Git. No runtime dependencies. The `claude` and `codex` CLIs are optional (only needed for real workers). The PyPI distribution is named `bouncer-ai` (the name `bouncer` belongs to another project); the command is `bouncer`.
 
-**1. pipx or uvx (once `bouncer-ai` is published on PyPI; it is not yet, so these will fail until then):**
+**1. pipx or uvx, from PyPI:**
 
 ```bash
 pipx install bouncer-ai
@@ -128,7 +128,7 @@ pipx install bouncer-ai
 uvx --from bouncer-ai bouncer --version
 ```
 
-**2. From GitHub, pinned to a commit (works today):** replace `<full-commit-sha>` with a 40-character commit from the [commit list](https://github.com/salma71/bouncer/commits/main); a SHA, unlike a branch, cannot move under you.
+**2. From GitHub, pinned to a commit:** replace `<full-commit-sha>` with a 40-character commit from the [commit list](https://github.com/salma71/bouncer/commits/main); a SHA, unlike a branch, cannot move under you.
 
 ```bash
 pipx install "git+https://github.com/salma71/bouncer.git@<full-commit-sha>"
@@ -203,21 +203,21 @@ bouncer cost
 
 Then open `bouncer.toml` and run `bouncer doctor` again. With Claude installed, `bouncer init` writes Sonnet as the default worker, a separate Sonnet reviewer, and a direct Opus route for complex edits (or GPT-6.2 Sol if it finds `codex`). The one-shot advisor is off by default.
 
-Want to see a real worker fix a real bug? Follow [part 2 of the historical demo](examples/demo/README.md).
+Want to see a real worker fix a real bug? Follow [part 2 of the historical demo](https://github.com/salma71/bouncer/blob/main/examples/demo/README.md).
 
 ---
 
 ## Watch it work
 
-![Terminal: one task passes review and is marked done, another is blocked by the reviewer, fixed, and passes.](docs/assets/terminal.gif)
+![Terminal: one task passes review and is marked done, another is blocked by the reviewer, fixed, and passes.](https://raw.githubusercontent.com/salma71/bouncer/main/docs/assets/terminal.gif)
 
 **And with real workers:** This historical recording shows Sonnet fixing a bug and a separate Sonnet session reviewing it. It predates the one-shot gate and uses Claude's native `advisorModel`; the transcript does not show that the advisor was invoked on that run. The displayed cost is a Bouncer estimate, not a bill or a savings comparison. The recorded run totals an estimated $0.0123 (about 1.2 cents: $0.0036 for implementation + $0.0087 for review), calculated from character counts. It is one real run, not a benchmark or an enforced production release gate.
 
-![Terminal: Claude Sonnet 5.5 fixes a real bug at low effort, the checks pass, the Sonnet reviewer approves it, then the cost and the log are shown.](docs/assets/terminal_real.gif)
+![Terminal: Claude Sonnet 5.5 fixes a real bug at low effort, the checks pass, the Sonnet reviewer approves it, then the cost and the log are shown.](https://raw.githubusercontent.com/salma71/bouncer/main/docs/assets/terminal_real.gif)
 
-<sub>Crisper vector versions: [hero.svg](docs/assets/hero.svg), [terminal.svg](docs/assets/terminal.svg), [terminal_real.svg](docs/assets/terminal_real.svg). Re-record the real one with [`examples/demo/run_real.sh`](examples/demo/run_real.sh) (uses real model calls).</sub>
+<sub>Crisper vector versions: [hero.svg](https://github.com/salma71/bouncer/blob/main/docs/assets/hero.svg), [terminal.svg](https://github.com/salma71/bouncer/blob/main/docs/assets/terminal.svg), [terminal_real.svg](https://github.com/salma71/bouncer/blob/main/docs/assets/terminal_real.svg). Re-record the real one with [`examples/demo/run_real.sh`](https://github.com/salma71/bouncer/blob/main/examples/demo/run_real.sh) (uses real model calls).</sub>
 
-That is real output from [`examples/demo/run.sh`](examples/demo/run.sh), which runs offline with free mock workers. The second task is **blocked** because the reviewer found the bug the author admitted to. Then it's fixed, run again, and passes.
+That is real output from [`examples/demo/run.sh`](https://github.com/salma71/bouncer/blob/main/examples/demo/run.sh), which runs offline with free mock workers. The second task is **blocked** because the reviewer found the bug the author admitted to. Then it's fixed, run again, and passes.
 
 <details>
 <summary>Same thing as plain text</summary>
@@ -406,7 +406,7 @@ jobs:
 - **What a pass proves:** a record exists for that label and action, the task was `done` when approved, and the record's HEAD and working-tree hash match the commit and clean tree CI checked out. The workflow only rewrites the record's `cwd` to the CI workspace.
 - **What it does not prove:** who made the record, or that the review was any good. Anyone who can write the record can forge it, so keep its source access-controlled. It is not authentication and not a replacement for branch protection. The local pre-push hook is a separate, weaker guardrail: `git push --no-verify` skips it.
 - It uses a read-only token, no secrets and no `pull_request_target`; third-party actions are pinned to commit SHAs and inputs reach the shell only as environment variables. `record-command` and `extra-install` run as shell commands in your job, so only pass commands you wrote. This repo's own CI calls the workflow twice (`gate-local`, `gate-pinned`) with a mock worker to show it runs; that proves the plumbing, not any real approval.
-- Not on PyPI yet, so installing is from a pinned git commit.
+- The workflow installs bouncer from a pinned git commit (`bouncer-ref`), not from PyPI.
 
 **Who is who?** Your agent picks the worker and the effort from the menu in `bouncer.toml`. The routes there are plain rules, not an AI, and are only the fallback. The workers and the reviewer are whatever commands you configure, for example Claude Sonnet as the cheap worker, GPT-6 Luna (run through Codex) as the reviewer. The reviewer is a different worker when you configure one; with only one worker it reviews its own change. **Where do the skills fit?** `bouncer-brief` helps your agent turn what you said into a checkable brief, `bouncer` lets Claude run the whole flow, `bouncer-review` asks a different worker to review a diff. **Where are you?** Saying what you want, approving the ship, and deciding when a task keeps failing.
 
@@ -445,9 +445,9 @@ timeout_s = 120
 
 `run` starts the primary without advice. During `verify`, Bouncer needs either two materially different implementations that reproduce the same check failure, or a specific reasoning blocker corroborated by the output of a check. It looks for positive assertion evidence. Another failed check alone, a failed reviewer verdict, missing access or configuration, and unclear requirements don't qualify. For a second implementation, `run --force` with the same label, brief, worker, effort and scope after checking the first attempt.
 
-The advisor is a separate, read-only command: it sees bounded task, check, attempt and eligible diff excerpts. Bouncer records the reason and result before passing the reply as untrusted advice to the same primary, rechecking and requiring independent review. An interrupted or failed consultation still uses the slot. `bouncer status <label>` and `bouncer logs <label>` show what happened. See the [worker contract](docs/WRITING_WORKERS.md) for what evidence counts.
+The advisor is a separate, read-only command: it sees bounded task, check, attempt and eligible diff excerpts. Bouncer records the reason and result before passing the reply as untrusted advice to the same primary, rechecking and requiring independent review. An interrupted or failed consultation still uses the slot. `bouncer status <label>` and `bouncer logs <label>` show what happened. See the [worker contract](https://github.com/salma71/bouncer/blob/main/docs/WRITING_WORKERS.md) for what evidence counts.
 
-Try that path without model calls using the [offline advisor tests](tests/test_advisor.py), which exercise both a normal pass and a stall that consults once, fixes the work, and still needs the review.
+Try that path without model calls using the [offline advisor tests](https://github.com/salma71/bouncer/blob/main/tests/test_advisor.py), which exercise both a normal pass and a stall that consults once, fixes the work, and still needs the review.
 
 Claude Code's [native `advisorModel` or `/advisor`](https://code.claude.com/docs/en/advisor) lets Claude choose when to consult; it isn't this gate. With the gate enabled, Bouncer turns off native advice in the CLI subprocesses it launches for implementation, advice and review. It does not change your outer agent session or prevent direct routing to an Opus worker. No particular cost or savings is guaranteed.
 
@@ -476,7 +476,7 @@ reviewer = "claude-sonnet-5-5-reviewer"   # must differ from the implementer. bo
 max_rounds = 3          # failed reviews before a human must step in
 ```
 
-Full guide: [docs/WRITING_WORKERS.md](docs/WRITING_WORKERS.md). Tested with Claude Code 2.1.332 and codex-cli 0.166.0.
+Full guide: [docs/WRITING_WORKERS.md](https://github.com/salma71/bouncer/blob/main/docs/WRITING_WORKERS.md). Tested with Claude Code 2.1.332 and codex-cli 0.166.0.
 
 ---
 
@@ -484,11 +484,11 @@ Full guide: [docs/WRITING_WORKERS.md](docs/WRITING_WORKERS.md). Tested with Clau
 
 Use Claude Desktop's **Code** tab with a local project, or Claude Code in a terminal. Bouncer runs as a shell command; it doesn't install into regular Claude Desktop chat.
 
-![Conceptual illustration of the Claude desktop app workflow: an agent invokes Bouncer in a terminal, worker and reviewer CLIs run, and approval is recorded separately from Git operations.](docs/assets/desktop.gif)
+![Conceptual illustration of the Claude desktop app workflow: an agent invokes Bouncer in a terminal, worker and reviewer CLIs run, and approval is recorded separately from Git operations.](https://raw.githubusercontent.com/salma71/bouncer/main/docs/assets/desktop.gif)
 
 <sub>**Note on illustration:** This is a conceptual graphic of the original setup, not a screen recording. It shows the historical native-advisor reviewer, not the current default reviewer or the optional gate, and it was recorded before the enforced gate, so its `bouncer approve` step is the old behaviour. While the graphic depicts push waiting for approval, Bouncer does not intercept Git by itself. An approval check before `git push` comes from the optional pre-push hook (`git push --no-verify` bypasses it) or from your scripts or CI invoking `bouncer check-approval`.</sub>
 
-Follow the [macOS installation and Desktop guide](docs/CLAUDE_DESKTOP_MACOS.md) for the offline demo, Claude CLI authentication, skill and config paths, the Code tab walkthrough, and troubleshooting.
+Follow the [macOS installation and Desktop guide](https://github.com/salma71/bouncer/blob/main/docs/CLAUDE_DESKTOP_MACOS.md) for the offline demo, Claude CLI authentication, skill and config paths, the Code tab walkthrough, and troubleshooting.
 
 Other models are one more entry in `bouncer.toml`, because a worker is just a command that reads a prompt on stdin. Claude and the Codex CLI (GPT-6.2 Sol) are the two we have tested. Antigravity, Gemini CLI, Cursor's agent or a local model follow the same pattern: find that tool's non-interactive command, add a `[workers.<model-name>]` block, run `bouncer doctor`. Those four are untested here, so check each tool's own docs for its flags. Your agent never needs their credentials in a skill, because each CLI keeps its own login.
 
@@ -500,9 +500,9 @@ Three small skills teach Claude how to use bouncer. Each is short, so they cost 
 
 | Skill | What it does |
 |---|---|
-| [`bouncer`](skills/bouncer/SKILL.md) | Dispatch a task, verify it, respect the approval gate, report the outcome |
-| [`bouncer-brief`](skills/bouncer-brief/SKILL.md) | Write a brief with checkable `DONE WHEN:` criteria and `[cmd:]` checks |
-| [`bouncer-review`](skills/bouncer-review/SKILL.md) | Get an independent, read-only review of a diff or PR from a worker that didn't write it |
+| [`bouncer`](https://github.com/salma71/bouncer/blob/main/skills/bouncer/SKILL.md) | Dispatch a task, verify it, respect the approval gate, report the outcome |
+| [`bouncer-brief`](https://github.com/salma71/bouncer/blob/main/skills/bouncer-brief/SKILL.md) | Write a brief with checkable `DONE WHEN:` criteria and `[cmd:]` checks |
+| [`bouncer-review`](https://github.com/salma71/bouncer/blob/main/skills/bouncer-review/SKILL.md) | Get an independent, read-only review of a diff or PR from a worker that didn't write it |
 
 ```bash
 mkdir -p ~/.claude/skills && cp -R skills/bouncer* ~/.claude/skills/
@@ -561,7 +561,7 @@ Rules: only skills **you** registered can be attached, so an agent picks from yo
 
 - **Not a framework or an agent.** No daemon, database or server. State is JSON files in `.bouncer/`. It is a CLI and skills.
 - **One AI means self-review.** With a single worker the review is weaker, and bouncer labels it. Checks and the human gate still apply.
-- **Not a sandbox.** Read-only relies on each worker's own flags. Read [SECURITY.md](SECURITY.md) before you point it at anything important. Treat `[cmd: ...]` checks as trusted input.
+- **Not a sandbox.** Read-only relies on each worker's own flags. Read [SECURITY.md](https://github.com/salma71/bouncer/blob/main/SECURITY.md) before you point it at anything important. Treat `[cmd: ...]` checks as trusted input.
 - **The approval gate is a guardrail, not a security boundary.** `bouncer approve` needs a `done` task and binds the approval to the commit and working tree, and `bouncer check-approval` fails if either changed. The optional pre-push hook runs that check, but anyone can skip it with `git push --no-verify`, edit or delete `.git/hooks/pre-push` or `.bouncer/tasks/<label>.json`, or push from a machine without the hook. It does not cover ignored files, and `done` is not re-verified against a later commit. For a real boundary, use server-side branch protection; the [CI workflow](#use-it-in-ci) adds a consistency check but only if you supply the approval record, and a record can be forged by anyone who can write it.
 - **Costs are estimates** calculated from character counts and the `cost_per_1k_chars` rate in `bouncer.toml`. They are model-routing character-based estimates, not actual billing or invoices.
 - **Early.** Tested on small tasks with real Claude Code and Codex CLI workers. `--allow-path` guards which files a task may change, but multi-file `--write` runs with real workers are untested; the tests use mock workers.
@@ -570,13 +570,13 @@ Rules: only skills **you** registered can be attached, so an agent picks from yo
 
 ## Benchmarks
 
-`python -m bench` runs 20 small tasks (38 scripted variants) through bouncer's real `run` and `verify` code paths and prints a table. It is **offline, standard-library only, and takes about 10 seconds**. Its worker and reviewer are **mocks**: the reviewer is a script of regexes written by the fixture author, who already knows each seeded defect. So it measures bouncer's **mechanics** (checks, the scope guard, the approval gate, patch handling and truncation), **not** how well any real model reviews code. It reports no accuracy, catch rate or cost, and every result row is labelled `reviewer: "mock"`. It includes documented limits (a defect past the patch size cap goes unseen; read-only is only as strong as the worker's flags) and has no known-issue (`XFAIL`) rows at the moment. Details, the task format and how to add a task: [bench/README.md](bench/README.md). Results: [bench/results/latest.json](bench/results/latest.json).
+`python -m bench` runs 20 small tasks (38 scripted variants) through bouncer's real `run` and `verify` code paths and prints a table. It is **offline, standard-library only, and takes about 10 seconds**. Its worker and reviewer are **mocks**: the reviewer is a script of regexes written by the fixture author, who already knows each seeded defect. So it measures bouncer's **mechanics** (checks, the scope guard, the approval gate, patch handling and truncation), **not** how well any real model reviews code. It reports no accuracy, catch rate or cost, and every result row is labelled `reviewer: "mock"`. It includes documented limits (a defect past the patch size cap goes unseen; read-only is only as strong as the worker's flags) and has no known-issue (`XFAIL`) rows at the moment. Details, the task format and how to add a task: [bench/README.md](https://github.com/salma71/bouncer/blob/main/bench/README.md). Results: [bench/results/latest.json](https://github.com/salma71/bouncer/blob/main/bench/results/latest.json).
 
 ---
 
 ## Does it actually catch things?
 
-Measured once, on a small set. [`bench/real/`](bench/real/README.md) is an **opt-in** harness (not run in CI, standard library only) that you run with your own CLIs and keys. It takes 16 tiny tasks (by default the worker's change is a scripted patch, so every reviewer sees the same work; `--mode live` lets your worker do it) and has a **different** reviewer, plus a fresh same-model session for comparison, judge work whose `[cmd:]` checks all pass, even though half of it is subtly wrong (a hardcoded test value, a deleted test, an off-by-one, an added secret, an edit outside scope). The other half is correct, to count false alarms. Ground truth comes from a hidden oracle per task, never from a model.
+Measured once, on a small set. [`bench/real/`](https://github.com/salma71/bouncer/blob/main/bench/real/README.md) is an **opt-in** harness (not run in CI, standard library only) that you run with your own CLIs and keys. It takes 16 tiny tasks (by default the worker's change is a scripted patch, so every reviewer sees the same work; `--mode live` lets your worker do it) and has a **different** reviewer, plus a fresh same-model session for comparison, judge work whose `[cmd:]` checks all pass, even though half of it is subtly wrong (a hardcoded test value, a deleted test, an off-by-one, an added secret, an edit outside scope). The other half is correct, to count false alarms. Ground truth comes from a hidden oracle per task, never from a model.
 
 ```bash
 python -m bench.real --dry-run   # offline, mock reviewers: proves the harness works, says nothing about models
@@ -637,15 +637,15 @@ What this supports: on these tasks every reviewer caught every planted flaw, so 
 - [ ] Reviewer hardening: treat report text as untrusted input, and support a second reviewer for high-risk tasks
 - [ ] Clean up Claude plan-mode files in `~/.claude/plans`, or document a flag that avoids them
 - [ ] CI matrix: Windows and macOS
-- [ ] Publish to PyPI with trusted publishing
+- [x] Publish to PyPI with trusted publishing
 
 ---
 
 ## Contributing
 
-PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Run `pytest`, and please keep the core dependency-free.
+PRs welcome. See [CONTRIBUTING.md](https://github.com/salma71/bouncer/blob/main/CONTRIBUTING.md). Run `pytest`, and please keep the core dependency-free.
 To regenerate the animated visuals: `python3 docs/assets/build_assets.py`.
 
 ## License
 
-[Apache License 2.0](LICENSE). Copyright 2026 Salma Elmasry. Forks and derivative works must keep the [NOTICE](NOTICE) file and the license text, and may not use the name "bouncer" as their own branding.
+[Apache License 2.0](https://github.com/salma71/bouncer/blob/main/LICENSE). Copyright 2026 Salma Elmasry. Forks and derivative works must keep the [NOTICE](https://github.com/salma71/bouncer/blob/main/NOTICE) file and the license text, and may not use the name "bouncer" as their own branding.
