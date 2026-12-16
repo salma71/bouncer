@@ -70,6 +70,12 @@ def load_config(path: str | None = None) -> dict:
         sys.exit(f"bouncer: {p} not found. Run `bouncer init` first.")
     cfg = tomllib.loads(p.read_text())
     cfg["_dir"] = str(p.resolve().parent)  # relative skill paths resolve from the config file
+    # "{python}" is the interpreter running bouncer, resolved on each run: a path written into the file
+    # would break when uvx's cached environment moves, and would not work on another machine.
+    for w in cfg.get("workers", {}).values():
+        for key in ("cmd", "write_cmd"):
+            if w.get(key) and w[key][0] == "{python}":
+                w[key] = [sys.executable, *w[key][1:]]
     return cfg
 
 
@@ -482,6 +488,11 @@ def cmd_run(a) -> int:
         shown = report
     eff = f" [effort {effort}]" if effort else ""
     print(f"{a.label}: {t['status']} via {worker} ({why}){eff} -> {shown}")
+    if rc != 0:
+        # A failed worker's report ends with a "[stderr]" marker even when stderr was empty.
+        lines = [l for l in report.read_text().splitlines() if l.strip() not in ("", "[stderr]")]
+        reason = lines[-1][:200] if lines else "no output"
+        print(f"  exit {rc}: {reason}\n  see: bouncer logs {a.label}")
     return 0 if rc == 0 else 1
 
 
@@ -726,7 +737,9 @@ def cmd_verify(a) -> int:
         sys.exit("bouncer: tasks that received advisor feedback require independent review")
     crit = parse_criteria(t["prompt"])
     if not crit:
-        sys.exit("bouncer: brief has no numbered 'DONE WHEN:' criteria; cannot verify")
+        sys.exit("bouncer: brief has no numbered 'DONE WHEN:' criteria; cannot verify. Add lines like these "
+                 "to the brief, then run it again with --force:\n"
+                 "  DONE WHEN:\n  1. HELLO.md exists [cmd: test -f HELLO.md]")
     manual = {}
     if a.evidence:
         for line in Path(a.evidence).read_text().splitlines():
@@ -781,6 +794,8 @@ def cmd_verify(a) -> int:
         t["verification"]["independent"] = reviewer != t["worker"]
         save_task(t)
         note = "" if reviewer != t["worker"] else "  (self-review: same worker, fresh session. Add a second worker for an independent one)"
+        if "bouncer.mock_worker" in cfg["workers"][reviewer].get("cmd", []):
+            note += "  (mock reviewer, not a real review)"
         print(f"  reviewer {reviewer}: {'PASS' if verdict else 'FAIL'}{note}")
     print(f"{a.label}: {t['status']}")
     if t["status"] == "blocked":
@@ -1238,12 +1253,19 @@ def cmd_init(a) -> int:
             text = text.replace('# Fallback routes.', CODEX_BLOCK + '\n# Fallback routes.', 1)
             text = text.replace('worker = "claude-opus-5-5"\neffort = "high"', 'worker = "gpt-6-2-sol"\neffort = "high"', 1)
     else:
-        # Pin the mock workers to the interpreter running bouncer, so they work without an activated venv.
+        # Run the mock workers with the interpreter running bouncer, so they work without an activated venv.
         text = Path(__file__).with_name("bouncer.example.toml").read_text().replace(
-            '"python3", "-m", "bouncer.mock_worker"', f'{json.dumps(sys.executable)}, "-m", "bouncer.mock_worker"')
+            '"python3", "-m", "bouncer.mock_worker"', '"{python}", "-m", "bouncer.mock_worker"')
     dst.write_text(text)
     what = "Claude as the default worker" if kind == "claude" else "free mock workers"
-    print(f"wrote {dst} ({what}). Try: bouncer doctor && bouncer run --label hello --prompt 'say hi'")
+    note = ("The mock writes nothing, so verify says blocked until you create HELLO.md yourself."
+            if kind == "mock" else "run and verify call paid models.")
+    print(f"wrote {dst} ({what}). Next (in a git repo):\n"
+          "  bouncer doctor\n"
+          "  bouncer run --label hello --write --type edit "
+          "--prompt $'Add HELLO.md\\nDONE WHEN:\\n1. HELLO.md exists [cmd: test -f HELLO.md]'\n"
+          "  bouncer verify hello\n"
+          f"{note}")
     return 0
 
 
