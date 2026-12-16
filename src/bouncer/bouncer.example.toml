@@ -60,4 +60,6 @@ reviewer = "mock-b"
 # [gate]
 # label = "my-task"
 max_rounds = 3   # failed reviews before a human must step in (default 3)
-# max_patch_chars = 20000   # patch size shown to the reviewer for --write tasks (cut with a marker)
+# max_diff_chars = 20000   # diff size shown to the reviewer for --write tasks (cut with a marker; old name max_patch_chars)
+# exclude_paths = ["*.lock", "package-lock.json"]   # files left out of the review diff (named in the prompt). Default: none
+# max_check_output_chars = 2000   # per check line in the review prompt; keeps the end
