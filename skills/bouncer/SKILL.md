@@ -11,7 +11,7 @@ Run `bouncer doctor` once per session. If it reports a missing worker, say so an
 - Start with the cheapest worker (Sonnet) at `--effort low`. Raise the effort or the worker only when the task needs it, and say why in `--why`.
 - A strong worker is for well-specified, complex work. Reviews go to the configured reviewer. Don't turn on Claude's native advisor or call an advisor to pick a worker: Bouncer owns its optional stall gate.
 - No extra dispatches or `--skill` "just in case". Short briefs.
-- Mention `bouncer cost` if the user cares about spend.
+- Mention `bouncer cost` if spend matters.
 - Only on the human's word: `bouncer judge <label> --reviewer-was right|wrong|unsure`.
 
 ## Choose the worker and effort (you do this, not the user)
