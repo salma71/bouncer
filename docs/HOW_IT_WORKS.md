@@ -1,0 +1,11 @@
+# How it decides
+
+Moved from the README, where a shorter version of these steps remains. The text is unchanged.
+
+1. **Route.** Your agent picks the worker and effort (`--worker`, `--effort`, `--why`). If it doesn't, `bouncer.toml` maps `--type` and `--complexity` to a worker **and an effort**, and the first matching route wins.
+2. **Run.** The worker gets your brief on stdin and prints a report. It's read-only unless you pass `--write`.
+3. **Check.** Each numbered `DONE WHEN:` line that ends in `[cmd: ...]` is run by bouncer itself. Judgment calls need a `N. PASS: <evidence>` line from you.
+4. **Review.** A *different* worker reads the task, the report and bouncer's check results. For `--write` tasks it also gets the actual patch: what changed since the run started, built by bouncer from git and capped at 20,000 characters (`max_patch_chars` under `[review]`), with a visible truncation marker if it is cut. Read-only tasks get no patch. A pre-existing uncommitted edit to a file the task touched again can appear in the patch. Untracked files that are not git-ignored (for example a stray `.env.local`) are included in the patch, so they are sent to the reviewer model: ignore secrets files in `.gitignore`. It must open with `VERDICT: PASS`.
+5. **Blocked? It stays open.** A failed check or review leaves the task `blocked` and in `bouncer status --open`. Fix the work (re-run it with `bouncer run --force`, or edit it yourself), then run `bouncer verify` again.
+6. **Three strikes, then a human.** After 3 failed rounds (`max_rounds` in `[review]`) the task becomes `needs-human`. bouncer stops looping. You look at it and run `bouncer reopen <label>` to give it another 3.
+7. **Gate.** `bouncer approve <label> push` records human sign-off, but only for a task whose status is `done`. The approval stores the current HEAD and a hash of the working tree (`.bouncer/` excluded). `bouncer check-approval <label> push` fails if the task is no longer `done`, HEAD moved, or the tree changed since, and old unbound approvals must be re-approved. Install the optional pre-push hook with `bouncer hook install`, or call `check-approval` from your scripts or CI. See [Enforcing the gate](GATE_AND_CI.md#enforcing-the-gate).

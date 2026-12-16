@@ -3,6 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+- [2026-12-16] - [Docs] - Shortened README.md (about 650 lines and 7,550 words down to about 380 and 4,100). Reference material moved, not deleted, into `docs/`: `CONCEPTS.md` (the idea table, the team analogy, why skills, the approaches comparison), `COST_AND_REVIEW.md`, `HOW_IT_WORKS.md`, `GATE_AND_CI.md`, `ADVISOR.md`, `WORKER_SETUP.md`, `SKILLS.md`, `LOGS_AND_REPORT.md` and `ROADMAP.md`. The README keeps every image, badge and the mermaid diagram, the clone-free quickstart, the paid-models warning, the Honest limits, and the benchmark tables with their limits, all with unchanged wording. Install troubleshooting stays in the README. The recorded proof output is in a collapsed `<details>` block. Anchors are updated, and the gate and CI links now point to `docs/GATE_AND_CI.md`.
 
 ## [0.1.2] - 2026-12-16
 - [2026-12-16] - [Chore] - Release 0.1.2: the first-run fixes, and the landing page shows v0.1.2.
