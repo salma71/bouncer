@@ -3,6 +3,9 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [0.1.2] - 2026-12-16
+- [2026-12-16] - [Chore] - Release 0.1.2: the first-run fixes, and the landing page shows v0.1.2.
 - [2026-12-16] - [Fix] - First-run problems found testing 0.1.1 from PyPI. The mock config writes `{python}`, resolved on each run, so it survives a cleared uvx cache. `run` prints why a worker failed. `init` suggests a command that `verify` can check, and the missing-`DONE WHEN:` error shows an example. `verify` labels a mock reviewer as not a real review. The README leads with a clone-free PyPI quickstart and says real workers cost money.
 - [2026-12-16] - [Docs] - README badges for the latest PyPI version and the alpha status.
 - [2026-12-16] - [Docs] - Landing page and CONTRIBUTING.md say `bouncer-ai` is published on PyPI; the landing page installs with `pipx install bouncer-ai` and shows v0.1.1.
