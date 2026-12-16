@@ -32,8 +32,22 @@ def test_demo_is_not_empty_and_runs_offline(tmp_path):
     assert r.stdout.rstrip().count("fix-login: done") == 1  # fixed and verified again
 
 
-def test_readme_images_exist():
+# PyPI cannot resolve relative links, so the README uses absolute URLs into this repo.
+OWN_URLS = re.compile(r"https://(?:raw\.githubusercontent\.com/salma71/bouncer/main/"
+                      r"|github\.com/salma71/bouncer/(?:blob|tree)/main/)")
+
+
+def _readme_with_local_paths():
+    return OWN_URLS.sub("", (ROOT / "README.md").read_text())
+
+
+def test_readme_has_no_relative_links():
     readme = (ROOT / "README.md").read_text()
+    assert not re.findall(r'(?:src="|href="|\]\()(?!https?:|#|mailto:)[^)"\s]+', readme)
+
+
+def test_readme_images_exist():
+    readme = _readme_with_local_paths()
     paths = re.findall(r'(?:src="|\]\()((?:docs/)?assets/[^")\s]+)', readme)
     assert paths, "README should show visuals"
     for p in paths:
@@ -65,8 +79,8 @@ def test_svgs_are_valid_xml_without_scripts():
         assert "<script" not in text and "onload" not in text, f
 
 
-def test_readme_relative_links_resolve():
-    readme = (ROOT / "README.md").read_text()
+def test_readme_repo_links_resolve():
+    readme = _readme_with_local_paths()
     for target in re.findall(r"\]\(((?!http|#)[^)\s]+)\)", readme):
         assert (ROOT / target.split("#")[0]).exists(), target
 

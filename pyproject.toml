@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bouncer-ai"
-version = "0.1.0"
+version = "0.1.1"
 description = "Route each task to the cheapest capable AI agent, then make a different agent check the work."
 readme = "README.md"
 requires-python = ">=3.11"
