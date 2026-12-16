@@ -22,7 +22,21 @@ This illustration shows an approval workflow (recorded before the enforced gate;
 
 **Why.** A coding agent can make the tests you wrote pass and still break a requirement those tests never checked, and when the same agent grades its own work, everything looks green. Bouncer runs your command checks, then hands the patch to a different reviewer, and the task is only `done` if both pass. A human approval is tied to the exact commit and working tree, so editing a file afterwards makes it stop counting.
 
-**Quickstart** (Python 3.11+ and Git, nothing else; offline, no API keys):
+**Quickstart** (Python 3.11+ and Git; free mock workers, no API keys):
+
+```bash
+pipx install bouncer-ai
+mkdir try-bouncer && cd try-bouncer && git init
+bouncer init --template mock
+bouncer run --label hello --write --type edit --prompt $'Add HELLO.md\nDONE WHEN:\n1. HELLO.md exists [cmd: test -f HELLO.md]'
+bouncer verify hello     # blocked: the mock worker writes nothing
+echo hello > HELLO.md    # do the work yourself
+bouncer verify hello     # done
+```
+
+The mock reviewer is a script, not a model: this shows the flow, not review quality. With uvx, skip the install and write `uvx --from bouncer-ai bouncer` wherever a command says `bouncer`.
+
+**See it block a bad patch** (needs a clone):
 
 ```bash
 git clone https://github.com/salma71/bouncer.git && cd bouncer
@@ -190,14 +204,15 @@ Or run the general offline workflow demo with mock workers:
 ./examples/demo/run.sh
 ```
 
-### Optional: Configure real workers
+### Optional: Configure real workers (costs money)
+
+`run` and `verify` call paid models once real workers are configured.
 
 ```bash
-bouncer init        # Claude as the default worker if `claude` is installed (adds GPT-6.2 Sol via the Codex CLI if you have it); else free mock workers
-# To choose mock workers explicitly, use `bouncer init --template mock` instead.
-bouncer doctor      # checks every worker is installed
-bouncer run --label hello --type edit --prompt $'Add a README\nDONE WHEN:\n1. it imports [cmd: python3 -c pass]'
-bouncer verify hello
+bouncer init --force    # replaces bouncer.toml. Claude as the default worker if `claude` is installed (adds GPT-6.2 Sol via the Codex CLI if you have it); else free mock workers
+bouncer doctor          # checks every worker is installed
+bouncer run --label hello-real --write --type edit --prompt $'Add REAL.md\nDONE WHEN:\n1. REAL.md exists [cmd: test -f REAL.md]'
+bouncer verify hello-real
 bouncer cost
 ```
 
@@ -229,13 +244,13 @@ $ bouncer run --label add-readme --type edit --skill house-style --prompt-file g
 add-readme: awaiting-verification via mock-a
 $ bouncer verify add-readme
   PASS 1. the project still imports cleanly
-  reviewer mock-b: PASS
+  reviewer mock-b: PASS  (mock reviewer, not a real review)
 add-readme: done
 $ bouncer run --label fix-login --type edit --prompt-file sneaky.md
 fix-login: awaiting-verification via mock-a
 $ bouncer verify fix-login
   PASS 1. the project still imports cleanly
-  reviewer mock-b: FAIL
+  reviewer mock-b: FAIL  (mock reviewer, not a real review)
 fix-login: blocked
   round 1 of 3 failed. Fix it, then verify again.
 $ bouncer logs fix-login --errors
@@ -245,7 +260,7 @@ $ bouncer run --label fix-login --force --type edit --prompt-file fixed.md
 fix-login: awaiting-verification via mock-a
 $ bouncer verify fix-login
   PASS 1. the project still imports cleanly
-  reviewer mock-b: PASS
+  reviewer mock-b: PASS  (mock reviewer, not a real review)
 fix-login: done
 ```
 </details>

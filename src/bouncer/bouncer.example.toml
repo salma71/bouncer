@@ -1,5 +1,6 @@
 # bouncer.toml: who does what, and who checks it.
 # Each worker is any command that reads the prompt on stdin and prints a report on stdout.
+# "{python}" as the program of a worker command means the Python that runs bouncer.
 # `cmd` is read-only. `write_cmd` is used only when you pass --write.
 # cost_per_1k_chars is YOUR estimate in USD (prompt + report size); bouncer never calls a billing API.
 
