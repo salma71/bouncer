@@ -8,7 +8,7 @@ This illustration shows an approval workflow (recorded before the enforced gate;
 
 ### Your AI agents grade their own homework. Hire a bouncer.
 
-![license](https://img.shields.io/badge/license-Apache%202.0-3fb950) ![python](https://img.shields.io/badge/python-3.11%2B-3776ab) ![dependencies](https://img.shields.io/badge/dependencies-0-8957e5)
+[![PyPI](https://img.shields.io/pypi/v/bouncer-ai)](https://pypi.org/project/bouncer-ai/) ![status](https://img.shields.io/badge/status-alpha-d29922) ![license](https://img.shields.io/badge/license-Apache%202.0-3fb950) ![python](https://img.shields.io/badge/python-3.11%2B-3776ab) ![dependencies](https://img.shields.io/badge/dependencies-0-8957e5)
 
 **Bouncer makes coding agents show their work before they call it done.**
 

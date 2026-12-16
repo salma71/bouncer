@@ -3,6 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+- [2026-12-16] - [Docs] - README badges for the latest PyPI version and the alpha status.
 - [2026-12-16] - [Docs] - Landing page and CONTRIBUTING.md say `bouncer-ai` is published on PyPI; the landing page installs with `pipx install bouncer-ai` and shows v0.1.1.
 
 ## [0.1.1] - 2026-12-16
