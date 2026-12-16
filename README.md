@@ -295,7 +295,26 @@ The cheapest setup that still gets a real second look is the default.
 - **A hard stop.** Three failed rounds and a human decides, so a stuck task can't burn money in a loop.
 - **You can see the spend.** `bouncer cost` shows runs, time and estimated cost per worker (character-based estimates).
 
+### Keep the review prompt small
+
+`bouncer cost` ends with a "review prompt breakdown": how many characters of the reviewer's prompt were instructions, the brief, check output, the diff and the worker's report. It is measured, not guessed. The review cost estimate is `cost_per_1k_chars` x (prompt + reply), so the biggest part is where savings are. Three knobs under `[review]`, all optional:
+
+```toml
+[review]
+max_diff_chars = 20000            # default 20000 (older name: max_patch_chars)
+exclude_paths = ["*.lock", "package-lock.json", "dist/*"]   # default: none
+max_check_output_chars = 2000     # per check line in the prompt; keeps the end. default 2000
+```
+
+- Excluded paths are named in the prompt ("left out of this diff"), so the reviewer knows it is not seeing everything. Nothing is excluded unless you list it.
+- If the diff is cut at `max_diff_chars`, the prompt says so, the log records it and `bouncer verify` prints a warning. A truncated review is weaker; raise the cap for big changes rather than ignoring the warning.
+- A cheaper reviewer is the other lever (point `[review] reviewer` at a smaller model). Haiku as the reviewer is untested here, so check it on your own tasks before trusting it.
+
 The default Sonnet reviewer is independent in session and context, not in training. Add another vendor's worker and set it as the reviewer if you want that separation too.
+
+### Working in a dirty repo
+
+Unrelated uncommitted and untracked files are fine. `bouncer run` snapshots them first, so `--allow-path` blames the worker only for what changed after that, and the reviewer's diff holds only files that changed since the run started. One caveat: if the worker edits a file that was already dirty, that file's whole diff against HEAD is shown, including your earlier edits. A review loop that requires a clean tree is a separate tool and out of scope here.
 
 ---
 
@@ -492,6 +511,15 @@ mkdir -p ~/.claude/skills && cp -R skills/bouncer* ~/.claude/skills/
 ---
 
 ## Logs: see what really happened
+
+Whether the reviewer was right is recorded by you, after the fact:
+
+```bash
+bouncer judge fix-login --reviewer-was right|wrong|unsure [--category missed-edge-case] [--note "..."]
+bouncer report [--json]      # offline, read-only: counts, reviewer-right rate, false alarms, misses, cost
+```
+
+`judge` writes a `judgement` into `.bouncer/tasks/<label>.json` and changes nothing else (not the status, not the approval gate). `report` shows N and how many tasks are unjudged first, prints "n/a" instead of a rate when nothing is judged, and never prints prompts, reports or diffs. "unsure" and tasks without a reviewer verdict stay out of the rate. With a handful of tasks a rate is a hint, not a result.
 
 Every task keeps a log in `.bouncer/logs/<label>.log`: the exact worker command, the full output and error output (kept even when the worker exits cleanly, and on a timeout), every `[cmd:]` check with its output, the reviewer run and the verdict, all timestamped.
 

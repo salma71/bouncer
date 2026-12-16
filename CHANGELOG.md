@@ -3,6 +3,9 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+- [2026-12-16] - [Feat] - `bouncer judge <label> --reviewer-was right|wrong|unsure [--category] [--note]` records ground truth in the task record without touching status or the approval gate; `bouncer report [--json]` (offline, read-only) prints N, unjudged count, checks passed, reviewer PASS/FAIL, reviewer-right rate (n/a with nothing judged), false alarms, misses, per-category counts and estimated worker vs review cost. The reviewer's verdict is now stored in `verification.verdict`.
+- [2026-12-16] - [Feat] - The reviewer prompt size is logged per part (instructions, brief, checks, diff, report) in the task record, the task log and the metrics, and shown by `bouncer cost`. New optional `[review]` knobs: `max_diff_chars` (alias of `max_patch_chars`), `exclude_paths` (default none, left-out files are named in the prompt) and `max_check_output_chars` (default 2000, keeps the tail with a marker). A truncated diff is flagged in the prompt and `verify` prints a warning. Defaults are unchanged.
+- [2026-12-16] - [Docs] - README: "Keep the review prompt small" (Haiku as reviewer is untested), judge/report, and "Working in a dirty repo". Tests cover a repo with unrelated uncommitted and untracked files.
 ### Fixed
 - [2026-12-14] - [Fix] - `--allow-path` now catches deleting a tracked file that was clean at run start (`scope_result` compared hashes only, and a deleted file's hash equals an absent one; it now also compares presence, as `task_patch` does). Bench task `t10-scope-deleted-file` is a normal passing row (its `XFAIL` marker is removed) and two regression tests were added.
 ### Added
