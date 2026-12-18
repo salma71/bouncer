@@ -87,7 +87,7 @@ def test_patch_includes_worker_commits(env):
 
 def test_patch_is_truncated_with_marker(env):
     Path("bouncer.toml").write_text(Path("bouncer.toml").read_text().replace(
-        '[review]', '[review]\nmax_patch_chars = 200'))
+        '[review]', '[review]\nmax_patch_chars = 200\non_truncation = "warn"'))
     run("run", "--label", "p4", "--type", "edit", "--write", "--prompt", OK)
     Path("big.txt").write_text("".join(f"line {i}\n" for i in range(500)))
     run("verify", "p4")

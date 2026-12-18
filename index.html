@@ -198,7 +198,7 @@ proof-casing: <span class="fail">blocked</span>
     <img class="shot" src="docs/assets/hero.gif" alt="You say what you want. Your agent picks a worker and its effort, commands check the result, a different agent reviews it. Blocked work is fixed and checked again, up to 3 rounds, then a human decides. Approval and task status are tracked separately." loading="lazy" style="margin-bottom:20px">
     <div class="grid">
       <div class="card"><div class="num">1</div><h3>Route</h3><p>The cheapest worker and lowest effort that fits, with a one-line reason.</p></div>
-      <div class="card"><div class="num">2</div><h3>Check</h3><p>Every <code>DONE WHEN:</code> line ending in <code>[cmd: …]</code> is run by bouncer itself.</p></div>
+      <div class="card"><div class="num">2</div><h3>Check</h3><p>Every <code>DONE WHEN:</code> line ending in <code>[cmd: …]</code> is run by bouncer itself, without a shell: one command per check, so put longer ones in a script; unquoted shell operators are rejected with a configuration error.</p></div>
       <div class="card"><div class="num">3</div><h3>Review</h3><p>A different worker reviews the brief, the check results and the report. It must say <code>VERDICT: PASS</code>.</p></div>
       <div class="card"><div class="num">4</div><h3>Three strikes</h3><p>Blocked work is fixed and re-checked. After 3 failed rounds, a human decides.</p></div>
     </div>
