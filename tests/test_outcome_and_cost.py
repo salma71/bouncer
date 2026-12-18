@@ -177,7 +177,7 @@ def test_unchanged_under_caps(env):
 
 
 def test_diff_truncation_marker_and_warning(env, capsys):
-    write_cfg(env, "max_diff_chars = 100")
+    write_cfg(env, 'max_diff_chars = 100\non_truncation = "warn"')
     run("run", "--label", "b2", "--type", "edit", "--write", "--prompt", OK)
     Path("a.txt").write_text("line\n" * 200)
     capsys.readouterr()

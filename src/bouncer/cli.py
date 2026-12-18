@@ -351,6 +351,15 @@ def patch_limit(cfg: dict) -> int:
     return n if type(n) is int and n >= 1 else PATCH_LIMIT
 
 
+def truncation_policy(cfg: dict) -> str:
+    """[review] on_truncation: "fail" (default) refuses to review a cut-off diff; "warn" reviews it anyway.
+
+    Why fail by default: a reviewer shown part of a change can only PASS the part it saw, so a PASS on a
+    truncated diff looks like evidence but is not. Failing closed makes the gap visible."""
+    v = cfg.get("review", {}).get("on_truncation", "fail")
+    return v if v in ("fail", "warn") else "fail"
+
+
 CHECK_OUTPUT_LIMIT = 2000  # chars per check line in the review prompt; [review] max_check_output_chars overrides
 
 
@@ -493,6 +502,9 @@ def cmd_run(a) -> int:
         lines = [l for l in report.read_text().splitlines() if l.strip() not in ("", "[stderr]")]
         reason = lines[-1][:200] if lines else "no output"
         print(f"  exit {rc}: {reason}\n  see: bouncer logs {a.label}")
+    if rc == 0 and a.verify:
+        return cmd_verify(argparse.Namespace(config=a.config, label=a.label, evidence=None,
+                                             no_review=False, all=False))
     return 0 if rc == 0 else 1
 
 
@@ -725,7 +737,32 @@ def maybe_advise(cfg: dict, t: dict, failures: list[dict]) -> tuple[str, str] | 
     return block, suggestion
 
 
+def cmd_verify_all(a) -> int:
+    """Verify every task that is waiting for it, so finished work is not left half-closed."""
+    d = home() / "tasks"
+    labels = [t["label"] for t in (json.loads(p.read_text()) for p in sorted(d.glob("*.json")))
+              if t["status"] == "awaiting-verification"] if d.exists() else []
+    if not labels:
+        print("nothing awaiting verification")
+        return 0
+    worst = 0
+    for label in labels:
+        print(f"== {label}")
+        try:
+            rc = cmd_verify(argparse.Namespace(config=a.config, label=label, evidence=None,
+                                               no_review=a.no_review, all=False))
+        except SystemExit as e:  # one bad task must not stop the rest
+            print(f"  skipped: {e.code}")
+            rc = 1
+        worst = max(worst, rc)
+    return worst
+
+
 def cmd_verify(a) -> int:
+    if getattr(a, "all", False):
+        return cmd_verify_all(a)
+    if not a.label:
+        sys.exit("bouncer: give a label, or --all")
     cfg = load_config(a.config)
     t = load_task(a.label)
     if t["status"] == "needs-human":
@@ -764,6 +801,22 @@ def cmd_verify(a) -> int:
             results.append(sr)
     all_ok = all(r["pass"] for r in results)
     verdict, reviewer, rev_out = (True, None, "")
+    if all_ok and not a.no_review and truncation_policy(cfg) == "fail":
+        shown = task_patch(t, patch_limit(cfg), exclude_globs(cfg))
+        if shown and shown[1]:
+            # Not a failed round: nothing was judged wrong, the reviewer just cannot see the whole change.
+            t["status"] = "awaiting-verification"
+            t["verification"] = {"criteria": results, "reviewer": None, "review": "",
+                                 "blocked_by": "diff_truncated"}
+            save_task(t)
+            log_event(t["label"], f"verify: review refused, diff truncated at {patch_limit(cfg)} chars")
+            for r in results:
+                print(f"  PASS {r['id']}. {r['text']}  [{r['evidence']}]")
+            print(f"{a.label}: awaiting-verification (the review diff is longer than {patch_limit(cfg)} chars, "
+                  "so a PASS would only cover part of the change. Raise [review] max_diff_chars, leave "
+                  "generated files out with [review] exclude_paths, split the task, or set "
+                  "[review] on_truncation = \"warn\" to accept a partial review)")
+            return 1
     if all_ok and not a.no_review:
         verdict, reviewer, rev_out = review(cfg, t, results)
     t["verification"] = {"criteria": results, "reviewer": reviewer, "review": rev_out[:2000]}
@@ -833,6 +886,16 @@ def cmd_status(a) -> int:
             t["advisor"] = record
         print(json.dumps(t, indent=2))
         return 0
+    if a.stale is not None:
+        # Finished work nobody verified: the status is "awaiting-verification" and it has sat for a while.
+        cutoff = time.time() - a.stale * 60
+        old = [t for t in rows if t["status"] == "awaiting-verification" and t.get("started", 0) < cutoff]
+        for t in old:
+            age = int((time.time() - t.get("started", 0)) / 60)
+            print(f"{t['status']:<22} {t['label']:<24} {t['worker']}  ({age} min old)")
+        if old:
+            print(f"{len(old)} task(s) waiting more than {a.stale} min. Run: bouncer verify --all")
+        return 1 if old else 0
     for t in rows:
         if a.open and t["status"] == "done":
             continue
@@ -1290,15 +1353,19 @@ def build_parser() -> argparse.ArgumentParser:
                    help="files the task may change, relative to --cwd (repeatable). verify fails the task if anything else changed")
     r.add_argument("--cwd", default=".")
     r.add_argument("--force", action="store_true")
+    r.add_argument("--verify", action="store_true", help="run `verify` right after the worker finishes, so the task is not left awaiting-verification")
     r.set_defaults(fn=cmd_run)
     v = sp.add_parser("verify", help="check a finished task against its DONE WHEN criteria")
-    v.add_argument("label")
+    v.add_argument("label", nargs="?")
+    v.add_argument("--all", action="store_true", help="verify every task that is awaiting-verification")
     v.add_argument("--evidence")
     v.add_argument("--no-review", action="store_true")
     v.set_defaults(fn=cmd_verify)
     s = sp.add_parser("status")
     s.add_argument("label", nargs="?")
     s.add_argument("--open", action="store_true")
+    s.add_argument("--stale", nargs="?", type=int, const=30, metavar="MINUTES",
+                   help="list tasks awaiting-verification for more than MINUTES (default 30); exit 1 if any")
     s.set_defaults(fn=cmd_status)
     sp.add_parser("cost").set_defaults(fn=cmd_cost)
     ju = sp.add_parser("judge", help="record whether the reviewer's verdict was right (ground truth; never touches the gate)")

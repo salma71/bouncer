@@ -20,12 +20,13 @@ The cheapest setup that still gets a real second look is the default.
 ```toml
 [review]
 max_diff_chars = 20000            # default 20000 (older name: max_patch_chars)
+on_truncation = "fail"            # "fail" (default) or "warn"
 exclude_paths = ["*.lock", "package-lock.json", "dist/*"]   # default: none
 max_check_output_chars = 2000     # per check line in the prompt; keeps the end. default 2000
 ```
 
 - Excluded paths are named in the prompt ("left out of this diff"), so the reviewer knows it is not seeing everything. Nothing is excluded unless you list it.
-- If the diff is cut at `max_diff_chars`, the prompt says so, the log records it and `bouncer verify` prints a warning. A truncated review is weaker; raise the cap for big changes rather than ignoring the warning.
+- If the diff would be cut at `max_diff_chars`, `bouncer verify` refuses to review it by default (`on_truncation = "fail"`): the task stays `awaiting-verification`, no review round is used and the reviewer is not called, because a PASS would only cover the part it saw. Raise the cap, leave generated files out with `exclude_paths`, or split the task. `on_truncation = "warn"` restores the old behavior: review the cut diff, flag it in the prompt and the log, and print a warning.
 - A cheaper reviewer is the other lever (point `[review] reviewer` at a smaller model). Haiku as the reviewer is untested here, so check it on your own tasks before trusting it.
 
 The default Sonnet reviewer is independent in session and context, not in training. Add another vendor's worker and set it as the reviewer if you want that separation too.

@@ -82,6 +82,7 @@ cmd = {command("review")}
 worker = "primary"
 [review]
 reviewer = "reviewer"
+on_truncation = "warn"
 [advisor]
 enabled = true
 cmd = {command("advisor")}

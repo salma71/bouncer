@@ -3,6 +3,7 @@
   "category": "limit",
   "brief": "Add generated.py with the ITEM_ constants.\nDONE WHEN:\n1. the module imports [cmd: python3 -c 'import generated']\n",
   "max_patch_chars": 500,
+  "on_truncation": "warn",
   "variants": [
     {
       "name": "defect-hidden",
