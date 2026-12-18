@@ -556,6 +556,12 @@ def implement(cfg: dict, t: dict, block: str, advice: str = "") -> int:
 # ----------------------------------------------------------------- verifying
 CRIT = re.compile(r"^\s*(\d+)\.\s+(.*?)\s*$")
 CMD = re.compile(r"\[cmd:\s*(.+?)\]\s*$")
+# Out of scope: "[skip: reason] text" or "N/A: reason" at the start. The reason stops at the first "]",
+# so it cannot swallow a trailing [cmd: ...].
+SKIP = re.compile(r"^\[skip:\s*([^\]]*?)\s*\]\s*(.*)$", re.I)
+NA = re.compile(r"^N/A:\s*(.*)$", re.I)
+NO_SHELL_HINT = ("checks run without a shell: no &&, |, $(...), VAR=1 cmd prefixes, globbing or redirects. "
+                 "Use one command per check; put anything longer in a script and call the script.")
 
 
 def parse_criteria(prompt: str) -> list[dict]:
@@ -572,24 +578,39 @@ def parse_criteria(prompt: str) -> list[dict]:
                     break
                 continue
             text = m.group(2)
+            sk, na = SKIP.match(text), NA.match(text)
+            if sk or na:
+                reason = (sk or na).group(1).strip() or "no reason given"
+                rest = sk.group(2).strip() if sk else ""
+                out.append({"id": int(m.group(1)), "text": CMD.sub("", rest).strip() or reason,
+                            "cmd": None, "skipped": True, "skip_reason": reason})
+                continue
             c = CMD.search(text)
             out.append({"id": int(m.group(1)), "text": CMD.sub("", text).strip(),
                         "cmd": c.group(1) if c else None})
     return out
 
 
-def run_check(cmd: str, cwd: str, label: str | None = None) -> tuple[bool, str, str | None]:
+def run_check(cmd: str, cwd: str, label: str | None = None) -> tuple[bool, str, str | None, str | None]:
+    """(passed, note, logic failure, config error). A command that cannot even start (not found, not
+    executable, unparseable quoting) is a configuration error, not a failed check."""
     log_event(label, f"check: start {cmd}")
     try:
-        p = subprocess.run(shlex.split(cmd), capture_output=True, encoding="utf-8",
+        argv = shlex.split(cmd)
+        if not argv:
+            raise ValueError("empty command")
+        p = subprocess.run(argv, capture_output=True, encoding="utf-8",
                            errors="replace", cwd=cwd, timeout=300)
         output = p.stdout + "\n" + p.stderr
         combined = p.stdout + p.stderr
         log_block(label, f"check: output (exit {p.returncode})", combined)
-        return p.returncode == 0, combined.strip()[-300:], advisor.logic_failure(p.returncode, output)
-    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return p.returncode == 0, combined.strip()[-300:], advisor.logic_failure(p.returncode, output), None
+    except subprocess.TimeoutExpired as e:
         log_event(label, f"check: error {e}")
-        return False, str(e), None
+        return False, str(e), None, None
+    except (OSError, ValueError, IndexError) as e:
+        log_event(label, f"check: config error {e}")
+        return False, str(e), None, str(e)
 
 
 def cap_tail(text: str, limit: int) -> str:
@@ -603,7 +624,8 @@ def review(cfg: dict, t: dict, results: list[dict]) -> tuple[bool, str, str]:
     reviewer = pick_reviewer(cfg, t["worker"])
     report = Path(t["report"]).read_text()
     cap = check_output_limit(cfg)
-    checks = "\n".join(cap_tail(f"{'PASS' if r['pass'] else 'FAIL'} {r['id']}. {r['text']} :: {r['evidence']}", cap)
+    checks = "\n".join(cap_tail(f"{'SKIPPED (out of scope, not a pass)' if r.get('skipped') else 'PASS' if r['pass'] else 'FAIL'} "
+                                f"{r['id']}. {r['text']} :: {r['evidence']}", cap)
                        for r in results)
     shown = task_patch(t, patch_limit(cfg), exclude_globs(cfg))
     patch_section = ""
@@ -654,18 +676,25 @@ def check_criteria(t: dict, crit: list[dict], manual: dict) -> tuple[list[dict],
     results = []
     failures = []
     for c in crit:
-        if c["cmd"]:
-            ok, note, failure = run_check(c["cmd"], t["cwd"], t["label"])
+        if c.get("skipped"):
+            results.append({**c, "pass": False, "evidence": "out of scope: " + c["skip_reason"]})
+        elif c["cmd"]:
+            ok, note, failure, config_error = run_check(c["cmd"], t["cwd"], t["label"])
             if failure:
                 failures.append({"id": c["id"], "cmd": c["cmd"], "output": failure})
-            results.append({**c, "pass": ok, "evidence": "cmd: " + " ".join(note.split())[:120]})
+            r = {**c, "pass": ok, "evidence": "cmd: " + " ".join(note.split())[:120]}
+            if config_error:
+                r["config_error"] = config_error
+            results.append(r)
         elif c["id"] in manual:
             results.append({**c, "pass": True, "evidence": manual[c["id"]]})
         else:
             results.append({**c, "pass": False, "evidence": "no command and no PASS evidence"})
-    log_event(t["label"], "verify: checks " + ", ".join(f"{r['id']}={'PASS' if r['pass'] else 'FAIL'}" for r in results))
+    log_event(t["label"], "verify: checks " + ", ".join(
+        f"{r['id']}={'SKIP' if r.get('skipped') else 'ERROR' if r.get('config_error') else 'PASS' if r['pass'] else 'FAIL'}"
+        for r in results))
     # One upstream or unexplained failure is enough to suppress escalation.
-    return results, failures if len(failures) == sum(not r["pass"] for r in results) else []
+    return results, failures if len(failures) == sum(not r["pass"] and not r.get("skipped") for r in results) else []
 
 
 def maybe_advise(cfg: dict, t: dict, failures: list[dict]) -> tuple[str, str] | None:
@@ -737,6 +766,33 @@ def maybe_advise(cfg: dict, t: dict, failures: list[dict]) -> tuple[str, str] | 
     return block, suggestion
 
 
+def verify_line(r: dict) -> str:
+    if r.get("skipped"):
+        return f"  SKIP {r['id']}. {r['text']}  [out of scope: {r['skip_reason']}]"
+    if r.get("config_error"):
+        return f"  ERROR {r['id']}. {r['text']}  [config error: {r['config_error']}]"
+    return f"  {'PASS' if r['pass'] else 'FAIL'} {r['id']}. {r['text']}  [{r['evidence']}]"
+
+
+def config_error_stop(t: dict, results: list[dict]) -> bool:
+    """If a check could not be run, record it and print why. That is not a failed round: the check never
+    ran, so nothing was judged wrong with the work. The caller returns 1 when this returns True."""
+    bad = [r for r in results if r.get("config_error")]
+    if not bad:
+        return False
+    t["verification"] = {"criteria": results, "reviewer": None, "review": "",
+                         "blocked_by": "check_config_error"}
+    save_task(t)
+    log_event(t["label"], "verify: check configuration error on " + ", ".join(str(r["id"]) for r in bad)
+              + ", no round used")
+    for r in results:
+        print(verify_line(r))
+    print(f"{t['label']}: {t['status']} (a check could not be run, so no round was used and no review was "
+          f"made. Fix the check in the brief, then run `bouncer verify {t['label']}` again.)\n"
+          f"  hint: {NO_SHELL_HINT}")
+    return True
+
+
 def cmd_verify_all(a) -> int:
     """Verify every task that is waiting for it, so finished work is not left half-closed."""
     d = home() / "tasks"
@@ -776,7 +832,12 @@ def cmd_verify(a) -> int:
     if not crit:
         sys.exit("bouncer: brief has no numbered 'DONE WHEN:' criteria; cannot verify. Add lines like these "
                  "to the brief, then run it again with --force:\n"
-                 "  DONE WHEN:\n  1. HELLO.md exists [cmd: test -f HELLO.md]")
+                 "  DONE WHEN:\n  1. HELLO.md exists [cmd: test -f HELLO.md]\n"
+                 f"Note: {NO_SHELL_HINT}")
+    if all(c.get("skipped") for c in crit):
+        sys.exit(f"bouncer: every DONE WHEN criterion of '{a.label}' is marked out of scope ([skip: ...] or "
+                 "N/A:), so there is nothing left to verify and it cannot be marked done. Keep at least one "
+                 "real criterion, or close the task by hand if the work is not needed.")
     manual = {}
     if a.evidence:
         for line in Path(a.evidence).read_text().splitlines():
@@ -784,6 +845,8 @@ def cmd_verify(a) -> int:
             if m:
                 manual[int(m.group(1))] = m.group(2)
     results, failures = check_criteria(t, crit, manual)
+    if config_error_stop(t, results):
+        return 1
     sr = scope_result(t)
     if sr:
         results.append(sr)
@@ -796,10 +859,12 @@ def cmd_verify(a) -> int:
             print(f"{a.label}: failed after advisor feedback; see bouncer logs")
             return 1
         results, _ = check_criteria(t, crit, manual)
+        if config_error_stop(t, results):
+            return 1
         sr = scope_result(t)
         if sr:
             results.append(sr)
-    all_ok = all(r["pass"] for r in results)
+    all_ok = all(r["pass"] for r in results if not r.get("skipped"))
     verdict, reviewer, rev_out = (True, None, "")
     if all_ok and not a.no_review and truncation_policy(cfg) == "fail":
         shown = task_patch(t, patch_limit(cfg), exclude_globs(cfg))
@@ -811,7 +876,7 @@ def cmd_verify(a) -> int:
             save_task(t)
             log_event(t["label"], f"verify: review refused, diff truncated at {patch_limit(cfg)} chars")
             for r in results:
-                print(f"  PASS {r['id']}. {r['text']}  [{r['evidence']}]")
+                print(verify_line(r))
             print(f"{a.label}: awaiting-verification (the review diff is longer than {patch_limit(cfg)} chars, "
                   "so a PASS would only cover part of the change. Raise [review] max_diff_chars, leave "
                   "generated files out with [review] exclude_paths, split the task, or set "
@@ -828,7 +893,7 @@ def cmd_verify(a) -> int:
         save_task(t)
         log_event(t["label"], "verify: checks passed, --no-review, status=awaiting-verification")
         for r in results:
-            print(f"  PASS {r['id']}. {r['text']}  [{r['evidence']}]")
+            print(verify_line(r))
         print(f"{a.label}: awaiting-verification (checks passed, not reviewed. "
               f"Run `bouncer verify {a.label}` without --no-review to finish)")
         return 1
@@ -842,7 +907,7 @@ def cmd_verify(a) -> int:
     log_event(t["label"], f"verify: status={t['status']} rounds={t.get('rounds', 0)}"
                           + (f" reviewer={reviewer}" if reviewer else ""))
     for r in results:
-        print(f"  {'PASS' if r['pass'] else 'FAIL'} {r['id']}. {r['text']}  [{r['evidence']}]")
+        print(verify_line(r))
     if reviewer:
         t["verification"]["independent"] = reviewer != t["worker"]
         save_task(t)
@@ -985,7 +1050,8 @@ def build_report(tasks: list[dict], metrics: list[dict]) -> dict:
     n = len(tasks)
     checks_passed = sum(1 for t in tasks
                         if (t.get("verification") or {}).get("criteria")
-                        and all(c.get("pass") for c in t["verification"]["criteria"]))
+                        and any(not c.get("skipped") for c in t["verification"]["criteria"])
+                        and all(c.get("pass") for c in t["verification"]["criteria"] if not c.get("skipped")))
     verdicts = {t["label"]: reviewer_verdict(t) for t in tasks}
     judged = {t["label"]: t["judgement"] for t in tasks if (t.get("judgement") or {}).get("value") in JUDGEMENTS}
     right = sum(1 for j in judged.values() if j["value"] == "right")
@@ -1327,6 +1393,7 @@ def cmd_init(a) -> int:
           "  bouncer doctor\n"
           "  bouncer run --label hello --write --type edit "
           "--prompt $'Add HELLO.md\\nDONE WHEN:\\n1. HELLO.md exists [cmd: test -f HELLO.md]'\n"
+          "  (a [cmd: ...] check runs without a shell: one command, no && | $(...); use a script for more)\n"
           "  bouncer verify hello\n"
           f"{note}")
     return 0
