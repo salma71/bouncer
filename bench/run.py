@@ -103,6 +103,8 @@ def run_variant(task: dict, variant: dict) -> dict:
         review = {"reviewer": "rev", "max_rounds": task.get("max_rounds", 3)}
         if "max_patch_chars" in task:
             review["max_patch_chars"] = task["max_patch_chars"]
+        if "on_truncation" in task:
+            review["on_truncation"] = task["on_truncation"]
         (tmp / "bouncer.toml").write_text(
             f'[workers.impl]\ncmd = [{py}, "-m", "bench.worker"]\nwrite_cmd = [{py}, "-m", "bench.worker"]\n'
             f'[workers.rev]\ncmd = [{py}, "-m", "bench.reviewer"]\n[default]\nworker = "impl"\n[review]\n'
