@@ -591,6 +591,38 @@ def parse_criteria(prompt: str) -> list[dict]:
     return out
 
 
+def shell_operator(cmd: str) -> str | None:
+    """The first unquoted, unescaped shell operator in `cmd` (a run of & | ; < >, newline, backtick, ( ), $( ),
+    else None. Checks run without a shell, so these would become plain arguments and can fake a PASS.
+    Quoted or backslash-escaped text is literal; an unterminated quote is left to shlex.split to report."""
+    state, i, n = "", 0, len(cmd)  # "" unquoted, "'" single-quoted, '"' double-quoted
+    while i < n:
+        c = cmd[i]
+        if state == "'":
+            if c == "'":
+                state = ""
+        elif c == "\\":
+            i += 1  # the next character is literal (outside quotes and inside double quotes)
+        elif state == '"':
+            if c == '"':
+                state = ""
+        elif c in "'\"":
+            state = c
+        elif c == "$" and cmd[i + 1:i + 2] == "(":
+            return "$("
+        elif c in "&|;<>":
+            j = i
+            while j < n and cmd[j] in "&|;<>":
+                j += 1
+            return cmd[i:j]
+        elif c == "\n":
+            return "newline"
+        elif c in "`()":
+            return c
+        i += 1
+    return None
+
+
 def run_check(cmd: str, cwd: str, label: str | None = None) -> tuple[bool, str, str | None, str | None]:
     """(passed, note, logic failure, config error). A command that cannot even start (not found, not
     executable, unparseable quoting) is a configuration error, not a failed check."""
@@ -599,6 +631,9 @@ def run_check(cmd: str, cwd: str, label: str | None = None) -> tuple[bool, str, 
         argv = shlex.split(cmd)
         if not argv:
             raise ValueError("empty command")
+        op = shell_operator(cmd)
+        if op:
+            raise ValueError(f"unquoted shell operator {op!r} is not supported, nothing was run")
         p = subprocess.run(argv, capture_output=True, encoding="utf-8",
                            errors="replace", cwd=cwd, timeout=300)
         output = p.stdout + "\n" + p.stderr
