@@ -38,7 +38,7 @@ echo hello > HELLO.md    # do the work yourself
 bouncer verify hello     # done
 ```
 
-`[cmd: ...]` checks run **without a shell**: one command each, no `&&`, `|`, `$(...)`, `A=1 cmd` prefixes, globbing or redirects. For anything longer, write a script and call it.
+`[cmd: ...]` checks run **without a shell**: one command each, no `&&`, `|`, `$(...)`, `A=1 cmd` prefixes, globbing or redirects, and an unquoted shell operator is rejected with a configuration error instead of silently misbehaving. For anything longer, write a script and call it.
 
 The mock reviewer is a script, not a model: this shows the flow, not review quality. With uvx, skip the install and write `uvx --from bouncer-ai bouncer` wherever a command says `bouncer`.
 
@@ -347,7 +347,7 @@ flowchart LR
 
 1. **Route.** Your agent picks the worker and effort. If it doesn't, `bouncer.toml` routes decide, and the first matching route wins.
 2. **Run.** The worker gets your brief on stdin. It's read-only unless you pass `--write`.
-3. **Check.** Each numbered `DONE WHEN:` line that ends in `[cmd: ...]` is run by bouncer itself. Judgment calls need a `N. PASS: <evidence>` line from you. A check runs **without a shell**: one command per check, so no `&&`, `|`, `$(...)`, `A=1 cmd` prefixes, globbing or redirects. Put anything longer in a script and call the script. A check that can't start (command not found, bad quoting) is a configuration error: `verify` says `ERROR` and uses no review round. Mark a criterion that doesn't apply with `[skip: reason]` or `N/A: reason`: it shows as `SKIP`, never counts as a pass, and if every criterion is skipped there is nothing to verify. The reason cannot contain `]`.
+3. **Check.** Each numbered `DONE WHEN:` line that ends in `[cmd: ...]` is run by bouncer itself. Judgment calls need a `N. PASS: <evidence>` line from you. A check runs **without a shell**: one command per check, so no `&&`, `|`, `$(...)`, `A=1 cmd` prefixes, globbing or redirects. Put anything longer in a script and call the script; an unquoted shell operator is rejected with a configuration error. A check that can't start (command not found, bad quoting) is a configuration error: `verify` says `ERROR` and uses no review round. Mark a criterion that doesn't apply with `[skip: reason]` or `N/A: reason`: it shows as `SKIP`, never counts as a pass, and if every criterion is skipped there is nothing to verify. The reason cannot contain `]`.
 4. **Review.** A *different* worker reads the task, the report and the check results, and for `--write` tasks the patch (capped at 20,000 characters, with a visible truncation marker if it is cut). It must open with `VERDICT: PASS`. `--no-review` skips it, and then the task stays `awaiting-verification`, never `done`. Untracked files that are not git-ignored (for example a stray `.env.local`) are in the patch and are sent to the reviewer model: ignore secrets files in `.gitignore`.
 5. **Blocked? It stays open.** Fix the work and run `bouncer verify` again.
 6. **Three strikes, then a human.** After 3 failed rounds the task becomes `needs-human`. `bouncer reopen <label>` gives it another 3.
