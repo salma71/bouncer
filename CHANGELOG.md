@@ -3,7 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-- [2026-12-18] - [Docs] - Added `docs/CASE_STUDY.md` (two real tasks, claims table, no controls, limits and version caveat) and linked it from the README under Honest limits.
+- [2026-12-18] - [Docs] - Added `docs/CASE_STUDY.md` (two real tasks, claims table, no controls, limits and version caveat) and linked it from the README under Honest limits. Also added a "Case study" section and nav link to the landing page (`index.html`).
 
 ## [0.1.2] - 2026-12-16
 - [2026-12-16] - [Chore] - Release 0.1.2: the first-run fixes, and the landing page shows v0.1.2.
