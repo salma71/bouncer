@@ -363,6 +363,7 @@ flowchart LR
 - **The approval gate is a guardrail, not a security boundary.** `bouncer approve` needs a `done` task and binds the approval to the commit and working tree, and `bouncer check-approval` fails if either changed. The optional pre-push hook runs that check, but anyone can skip it with `git push --no-verify`, edit or delete `.git/hooks/pre-push` or `.bouncer/tasks/<label>.json`, or push from a machine without the hook. It does not cover ignored files, and `done` is not re-verified against a later commit. For a real boundary, use server-side branch protection; the [CI workflow](https://github.com/salma71/bouncer/blob/main/docs/GATE_AND_CI.md#use-it-in-ci) adds a consistency check but only if you supply the approval record, and a record can be forged by anyone who can write it.
 - **Costs are estimates** calculated from character counts and the `cost_per_1k_chars` rate in `bouncer.toml`. They are model-routing character-based estimates, not actual billing or invoices.
 - **Early.** Tested on small tasks with real Claude Code and Codex CLI workers. `--allow-path` guards which files a task may change, but multi-file `--write` runs with real workers are untested; the tests use mock workers.
+- **A small case study** of two real tasks, with no controls, is in [docs/CASE_STUDY.md](https://github.com/salma71/bouncer/blob/main/docs/CASE_STUDY.md).
 
 ---
 
