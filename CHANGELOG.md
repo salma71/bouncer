@@ -3,6 +3,7 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+- [2026-12-18] - [Docs] - README badge for the release workflow.
 
 ## [0.2.0] - 2026-12-18
 - [2026-12-18] - [Chore] - Release 0.2.0. Behavior changes: a truncated review diff now fails closed by default (`[review] on_truncation`), unquoted shell operators in a `[cmd:]` check are rejected as a configuration error, and a check that cannot run no longer uses a round.
