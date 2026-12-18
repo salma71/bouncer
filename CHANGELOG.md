@@ -3,6 +3,9 @@
 Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-18
+- [2026-12-18] - [Chore] - Release 0.2.0. Behavior changes: a truncated review diff now fails closed by default (`[review] on_truncation`), unquoted shell operators in a `[cmd:]` check are rejected as a configuration error, and a check that cannot run no longer uses a round.
 - [2026-12-18] - [Fix] - Unquoted shell operators in a `[cmd: ...]` check (`&&`, `||`, `|`, `;`, `&`, `>`, `>>`, `<`, `$(`, backticks) are now rejected as a configuration error before anything runs: no strike, no round, never executed, so `A && B` can no longer report a false PASS (issue #22). Quoted operators (`grep -q 'a && b' f.txt`) still work as plain arguments. The second suggestion in #22, treating "No such file" on stderr as a failure, is deliberately not done: a command's exit code stays the truth. Tests in `tests/test_shell_operators.py`; README.md, docs/HOW_IT_WORKS.md and the landing page updated.
 - [2026-12-18] - [Fix] - A check that cannot be executed (command not found, permission error, unparseable quoting) is now a configuration error, not a failed check (issue #23). `verify` prints `ERROR <n>. <text> [config error: ...]` with a hint that checks run without a shell, uses no review round, keeps the task status, never calls the reviewer, records `blocked_by: "check_config_error"` and exits 1. A command that runs and exits nonzero, or times out, is still an ordinary FAIL. `run_check` now returns a fourth value, the config error.
 - [2026-12-18] - [Feat] - Out-of-scope criteria (issue #23): a `DONE WHEN` line starting with `[skip: reason]` or `N/A: reason` is shown as `SKIP`, excluded from the pass/fail decision, stored with `skipped: true`, never counted as a pass, and listed to the reviewer as skipped with its reason. If every criterion is skipped, `verify` refuses to mark the task done. Tests in `tests/test_check_errors_and_skip.py`.
